@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<style>
+*{box-sizing:border-box}
+html{height:100%;background:#201d25;color-scheme:dark}
+body{margin:0;min-height:100%;background:#201d25;color:#eeeaf4;font:13px "Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #403744}
+h1{margin:0;font-size:16px}
+button{border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer;padding:7px 9px}
+button:hover,button:focus-visible{background:#3e3548;outline:none}
+main{padding:8px 10px;max-height:calc(100vh - 101px);overflow:auto;scrollbar-width:thin;scrollbar-color:#655672 transparent}
+#notice:empty{display:none}
+.notice{background:#2d2538;border-radius:9px;padding:10px;margin-bottom:9px;overflow-wrap:anywhere}
+.notice p{white-space:pre-wrap;margin:6px 0 10px;max-height:112px;overflow:auto;color:#d7cde2}
+.notice strong{display:block}
+.notice button{margin:2px 5px 0 0}
+.primary{background:#e3d5fa;color:#211c2a;font-weight:650}
+.primary:hover{background:#f1e6ff}
+.ext-row{display:grid;grid-template-columns:28px 1fr 28px 28px;align-items:center;gap:6px;padding:5px 2px}
+.ext-row button{padding-inline:3px}
+.ext-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.ext-icon{width:23px;height:23px;display:grid;place-items:center;border-radius:6px;background:#40364c;color:#e6d9f8;font-size:11px;font-weight:650}
+.ext-icon img{width:20px;height:20px;object-fit:contain}
+.pin{font-family:"Segoe MDL2 Assets","Segoe UI Symbol",sans-serif}
+.pin[aria-pressed=true]{color:#d9aeff;background:#382a49}
+.off{opacity:.55}
+#list p{margin:12px;color:#bcb3c6}
+.row-menu{display:flex;justify-content:flex-end;gap:3px;margin-bottom:6px;background:#2e2735;border-radius:8px}
+footer{position:fixed;inset:auto 0 0;display:flex;justify-content:space-between;padding:6px 12px;border-top:1px solid #403744;background:#201d25}
+button[hidden],div[hidden]{display:none}
+body:is(.browser-menu,.statistics-popup){height:100%;display:flex;flex-direction:column;overflow:hidden}
+body:is(.browser-menu,.statistics-popup) header{flex:none}
+body:is(.browser-menu,.statistics-popup) main{flex:1;min-height:0;max-height:none;padding:6px 8px}
+body:is(.browser-menu,.statistics-popup) footer{display:none}
+body.browser-menu .menu-entry{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:32px;text-align:left}
+body.browser-menu .menu-entry small,.menu-divider{color:#c0b1c9;font-size:11px}
+.menu-divider{margin:5px 1px 2px;padding:5px 9px 0;border-top:1px solid #403744}
+.menu-divider:empty{padding:0}
+.menu-entry:disabled{opacity:.45;cursor:default}
+body.light{background:#f8f4fa;color:#292031}
+body.light header{border-color:#e2d7e7}
+body.light .menu-entry small,body.light .menu-divider{color:#66546e}
+body.light .menu-divider{border-color:#e2d7e7}
+body.light button:hover,body.light button:focus-visible{background:#eae0ef}
+.statistics-popup #list{display:grid;gap:10px;padding:5px 4px}
+.stats-site,.stats-url{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats-site{font-size:14px}.stats-url{margin-top:2px;opacity:.75}
+.stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.stats-metric{display:flex;flex-direction:column;gap:2px;background:#292431;border-radius:8px;padding:6px 8px}
+.stats-metric small{opacity:.8}.stats-metric strong,.stats-recent strong{font-variant-numeric:tabular-nums}
+.stats-load{color:var(--stats-accent,#c7abff)}
+.stats-recent{display:flex;justify-content:space-between;gap:8px;padding:2px 4px}
+.stats-recent span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats-recent strong{white-space:nowrap}
+.statistics-popup.light .stats-metric{background:#efe7f3}
+.statistics-popup.light .stats-load{color:#502d69}
+body[data-themed="1"]{background:var(--p-surface);color:var(--p-ink)}
+body[data-themed="1"] header,body[data-themed="1"] footer,body[data-themed="1"] .menu-divider{border-color:var(--p-border)}
+body[data-themed="1"] footer{background:var(--p-surface)}
+body[data-themed="1"] button:hover,body[data-themed="1"] button:focus-visible{background:var(--p-hover)}
+body[data-themed="1"] .menu-entry small,body[data-themed="1"] .menu-divider,body[data-themed="1"] #list p{color:var(--p-muted)}
+body[data-themed="1"] .stats-metric,body[data-themed="1"] .notice,body[data-themed="1"] .row-menu{background:var(--p-entry);border:1px solid var(--p-border)}
+body[data-themed="1"] .stats-load,body[data-themed="1"] .pin[aria-pressed=true]{color:var(--p-accent)}
+body[data-themed="1"] .primary{background:var(--p-accent);color:var(--p-accent-text)}
+body[data-style=fluent] button{border-radius:8px}
+html[data-style=liquid]{background:transparent!important}
+body[data-style=liquid]{background:rgba(14,14,18,.18)!important}
+body[data-style=liquid].light{background:rgba(248,250,253,.24)!important}
+body[data-style=liquid][data-themed="1"]{background:color-mix(in srgb,var(--p-surface) 18%,transparent)!important}
+body[data-style=liquid] footer{background:transparent!important}
+body[data-style=liquid] button{border-radius:10px}
+body[data-style=liquid] button:hover,body[data-style=liquid] button:focus-visible{background:rgba(255,255,255,.11)!important}
+body[data-style=liquid].light button:hover,body[data-style=liquid].light button:focus-visible{background:rgba(0,0,0,.07)!important}
+body[data-style=liquid] .stats-metric,body[data-style=liquid] .notice{border-radius:14px;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.14)!important}
+</style>
+<header><h1 id="title">Eklentiler</h1><button id="close" aria-label="Kapat">×</button></header>
+<main><div id="notice"></div><div id="list"></div></main>
+<footer><button id="store">Chrome Web Mağazası</button><button id="manage">Yönet</button></footer>
+__LOCALIZATION__<script>
+const $=id=>document.getElementById(id);
+const send=message=>chrome.webview.postMessage(message);
+const button=(label,run)=>{const node=document.createElement('button');node.textContent=label;node.onclick=run;return node};
+let expanded='',remove='',state={entries:[],pins:[],status:'',offer:null,loading:true};
+const tr=(a,b)=>I18n.text(state.language,a,b);
+function applyPopupTheme(payload){
+    const pal=payload&&payload.themePalette;
+    const style=payload&&payload.uiStyle||'classic';
+    document.body.dataset.style=style;
+    document.documentElement.dataset.style=style;
+    if(pal&&typeof pal==='object'){
+        document.body.dataset.themed='1';
+        document.documentElement.style.colorScheme=pal.isLight?'light':'dark';
+        document.documentElement.style.background=style==='liquid'?'transparent':pal.surface;
+        document.body.style.setProperty('--p-surface',pal.surface);
+        document.body.style.setProperty('--p-entry',pal.entry);
+        document.body.style.setProperty('--p-ink',pal.ink);
+        document.body.style.setProperty('--p-muted',pal.muted);
+        document.body.style.setProperty('--p-border',pal.border);
+        document.body.style.setProperty('--p-hover',pal.hover);
+        document.body.style.setProperty('--p-accent',pal.accent);
+        document.body.style.setProperty('--p-accent-text',pal.accentText);
+        document.body.classList.toggle('light',pal.isLight===true);
+    }else{
+        delete document.body.dataset.themed;
+        document.documentElement.style.removeProperty('color-scheme');
+        document.documentElement.style.removeProperty('background');
+        document.body.classList.toggle('light',payload&&payload.light===true);
+    }
+}
+
+function render(){
+    document.documentElement.lang=I18n.valid(state.language);
+    document.body.classList.remove('browser-menu','statistics-popup','light');
+    applyPopupTheme(state);
+    $('title').textContent=tr('Eklentiler','Extensions');
+    $('close').setAttribute('aria-label',tr('Kapat','Close'));
+    $('manage').textContent=tr('Yönet','Manage');
+    $('store').textContent=tr('Chrome Web Mağazası','Chrome Web Store');
+    const note=$('notice');note.replaceChildren();note.className=state.status||state.offer?'notice':'';
+    if(state.offer){
+        const title=document.createElement('strong');
+        title.textContent=state.offer.remove?tr('Eklenti kaldırılsın mı?','Remove this extension?'):tr('Eklenti eklensin mi?','Add this extension?');
+        const details=document.createElement('p');
+        details.textContent=state.offer.text;
+        const approve=button(state.offer.remove?tr('Kaldır','Remove'):tr('Eklentiyi ekle','Add extension'),()=>{
+            const offer=state.offer;
+            send(offer.command);state.offer=null;state.status=offer.remove?tr('Kaldırılıyor…','Removing…'):tr('Yükleniyor…','Installing…');render();
+        });
+        approve.className='primary';
+        note.append(title,details,approve,button(tr('Vazgeç','Cancel'),()=>send('extpopup-cancel')));
+    }else if(state.status)note.textContent=state.status;
+    const list=$('list');list.replaceChildren();
+    if(!state.entries.length){
+        const text=document.createElement('p');
+        text.textContent=state.loading?tr('Eklentiler yükleniyor…','Loading extensions…'):tr('Yüklü eklenti yok.','No installed extensions.');
+        list.append(text);
+    }
+    for(const entry of state.entries){
+        const row=document.createElement('div');row.className=entry.enabled?'ext-row':'ext-row off';
+        const icon=document.createElement('span');icon.className='ext-icon';
+        const name=button(entry.name,()=>send('extopen '+entry.id));name.className='ext-name';name.title=entry.name;
+        if(/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(entry.icon)){const img=new Image();img.src=entry.icon;img.alt='';icon.append(img)}
+        else icon.textContent=entry.name.slice(0,2).toUpperCase();
+        const pin=button('\ue840',()=>send('extpopup-pin '+entry.id));pin.className='pin';
+        const pinned=state.pins.includes(entry.id);
+        pin.setAttribute('aria-pressed',String(pinned));
+        pin.title=pinned?tr('Sabitlemeyi kaldır','Unpin'):tr('Sabitle','Pin');
+        pin.setAttribute('aria-label',pin.title);
+        const menu=button('⋯',()=>{expanded=expanded===entry.id?'':entry.id;remove='';render()});
+        menu.setAttribute('aria-label',tr('Eklenti seçenekleri','Extension options'));
+        row.append(icon,name,pin,menu);list.append(row);
+        if(expanded===entry.id){
+            const actions=document.createElement('div');actions.className='row-menu';
+            if(remove===entry.id)actions.append(
+                button(tr('Kaldırmayı onayla','Confirm removal'),()=>{remove='';expanded='';send('extremove '+entry.id)}),
+                button(tr('Vazgeç','Cancel'),()=>{remove='';render()})
+            );
+            else actions.append(
+                button(entry.enabled?tr('Devre dışı bırak','Disable'):tr('Etkinleştir','Enable'),()=>send('exttoggle '+entry.id)),
+                button(tr('Kaldır','Remove'),()=>{remove=entry.id;render()})
+            );
+            list.append(actions);
+        }
+    }
+}
+function renderBrowserMenu(menu,tabMenu=false){
+    document.documentElement.lang=I18n.valid(menu.language);
+    $('close').setAttribute('aria-label',I18n.text(menu.language,'Kapat'));
+    document.body.classList.remove('statistics-popup');
+    document.body.classList.add('browser-menu');
+    applyPopupTheme(menu);
+    $('title').textContent=menu.title;
+    $('notice').replaceChildren();
+    $('notice').className='';
+    const list=$('list');
+    list.replaceChildren();
+    for(const entry of menu.entries){
+        if(entry.divider){
+            const divider=document.createElement('div');
+            divider.className='menu-divider';
+            divider.textContent=entry.title;
+            list.append(divider);
+        }else{
+            const row=button('',()=>send(tabMenu?'tab-menu-item '+menu.tabId+' '+entry.command:'menu-item '+entry.index));
+            row.disabled=entry.disabled===true;
+            row.className='menu-entry';
+            const title=document.createElement('span');
+            title.textContent=entry.title;
+            row.append(title);
+            if(entry.shortcut){
+                const hint=document.createElement('small');
+                hint.textContent=entry.shortcut;
+                row.append(hint);
+            }
+            list.append(row);
+        }
+    }
+    document.querySelector('main').scrollTop=0;
+}
+
+function renderStatistics(stats){
+    const language=I18n.valid(stats.language);
+    const label=(a,b)=>I18n.text(language,a,b);
+    const number=value=>Number(value).toLocaleString(language);
+    const ms=value=>value!==''&&value!=null&&Number.isFinite(Number(value))?number(Math.round(value))+' ms':'—';
+    const element=(tag,text='',className='')=>{
+        const node=document.createElement(tag);node.textContent=text;node.className=className;return node;
+    };
+    document.documentElement.lang=language;
+    document.body.classList.remove('browser-menu');
+    document.body.classList.add('statistics-popup');
+    applyPopupTheme(stats);
+    if(/^#[0-9a-f]{6}$/i.test(stats.accent))document.body.style.setProperty('--stats-accent',stats.accent);
+    $('title').textContent=label('İstatistikler','Statistics');
+    $('close').setAttribute('aria-label',label('Kapat','Close'));
+    const note=$('notice');note.replaceChildren();note.className='';
+    const site=element('div');
+    site.append(element('strong',stats.url?stats.title||stats.url:label('Yeni sekme','New tab'),'stats-site'));
+    if(stats.url){
+        const address=element('small',stats.url,'stats-url');
+        address.id='statsUrl';address.title=stats.url;
+        site.append(address);
+    }
+    const [pages,total,sleeping]=stats.statistics.split('|').map(Number);
+    const load=stats.loading?label('Yükleniyor…','Loading…'):stats.sameDocument
+        ?label('Sayfa içi gezinme','Same-document navigation'):ms(stats.load);
+    const grid=element('div','','stats-grid');
+    function metric(name,value,id){
+        const item=element('div','','stats-metric');
+        const result=element('strong',String(value),id==='statsLoad'?'stats-load':'');
+        if(id)result.id=id;
+        item.append(element('small',name),result);grid.append(item);
+    }
+    metric(label('Bu sekmenin son yüklemesi','Last load for this tab'),load,'statsLoad');
+    metric(label('Oturum ortalaması','Session average'),pages?ms(total/pages):'—');
+    if(stats.timings){
+        const [dns,connect,ttfb,dom,loaded,bytes,protocol]=stats.timings;
+        metric(label('İlk bayt','First byte'),ms(ttfb),'statsTtfb');
+        metric('DNS',ms(dns));
+        metric(label('Bağlantı','Connection'),ms(connect));
+        metric('DOM',ms(dom));
+        metric(label('Sayfa yükleme olayı','Page load event'),ms(loaded));
+        metric(label('Ana belge aktarımı','Main document transfer'),Number.isFinite(bytes)?(bytes/1024).toLocaleString(language,{maximumFractionDigits:1})+' KiB':'—');
+        if(protocol)metric(label('Protokol','Protocol'),protocol);
+    }
+    metric('RAM',stats.memory.ram?stats.memory.ram+' MiB':'—');
+    metric('CPU',stats.memory.cpu?stats.memory.cpu+'%':'—');
+    metric(label('Uyuyan sekme','Sleeping tabs'),number(sleeping));
+    metric(label('Tamamlanan yükleme','Completed loads'),number(pages));
+    if(stats.failedLoads)metric(label('Başarısız yükleme','Failed loads'),number(stats.failedLoads));
+    const list=$('list');list.replaceChildren(site,grid);
+    if(stats.recent.length){
+        const recent=element('div');
+        recent.append(element('strong',label('Son sayfa yüklemeleri','Recent page loads')));
+        for(const [host,time] of stats.recent){
+            const row=element('div','','stats-recent');
+            row.append(element('span',host||label('Yerel sayfa','Local page')),element('strong',ms(time)));
+            recent.append(row);
+        }
+        list.append(recent);
+    }
+}
+
+$('close').onclick=()=>send('extpopup-close');
+$('manage').onclick=()=>send('extpopup-manage');
+$('store').onclick=()=>{send('extpopup-close');send('open https://chromewebstore.google.com/')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')send('extpopup-close')});
+chrome.webview.addEventListener('message',({data})=>{
+    if(data.startsWith('menu-state ')){
+        try{renderBrowserMenu(JSON.parse(data.slice(11)))}catch{}
+    }else if(data.startsWith('tab-menu-state ')){
+        try{renderBrowserMenu(JSON.parse(data.slice(15)),true)}catch{}
+    }else if(data.startsWith('stats-state ')){
+        try{renderStatistics(JSON.parse(data.slice(12)))}catch{}
+    }else if(data.startsWith('extpopup-state ')){
+        try{state=JSON.parse(data.slice(15));render()}catch{}
+    }
+});
+render();
+send('extpopup-ready');
+</script>
+
+
