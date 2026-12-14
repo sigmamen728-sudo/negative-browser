@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>NEGATIVE — Rust ile yazılmış hafif Windows ve macOS tarayıcısı</title>
+<meta name="description" content="NEGATIVE, Rust çekirdekli, 1.66 MB boyutunda Windows ve 802 KB Apple Silicon macOS tarayıcısıdır. Otomatik sekme uykusu, 12 dahili tema, Liquid Glass ve dahili reklam engelleyici.">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#1c1c1f;
+  --surface:#242428;
+  --surface-2:#2c2c32;
+  --ink:#f3f3f5;
+  --ink-2:#b4b4bd;
+  --ink-3:#868692;
+  --border:rgba(255,255,255,.09);
+  --border-strong:rgba(255,255,255,.16);
+  --accent:#ff6073;
+  --accent-ink:#140c0f;
+  --accent-soft:rgba(255,96,115,.14);
+  --spot:rgba(255,255,255,.045);
+  --shadow:0 20px 60px rgba(0,0,0,.42);
+  --ease:cubic-bezier(.16,1,.3,1);
+  --mono:"Cascadia Mono","JetBrains Mono","SF Mono",ui-monospace,monospace;
+  --sans:"Segoe UI Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#efeff1;
+    --surface:#ffffff;
+    --surface-2:#f5f5f7;
+    --ink:#17171a;
+    --ink-2:#52525c;
+    --ink-3:#72727e;
+    --border:rgba(0,0,0,.08);
+    --border-strong:rgba(0,0,0,.15);
+    --accent:#d92b48;
+    --accent-ink:#ffffff;
+    --accent-soft:rgba(217,43,72,.10);
+    --spot:rgba(0,0,0,.035);
+    --shadow:0 18px 48px rgba(0,0,0,.10);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#efeff1;
+  --surface:#ffffff;
+  --surface-2:#f5f5f7;
+  --ink:#17171a;
+  --ink-2:#52525c;
+  --ink-3:#72727e;
+  --border:rgba(0,0,0,.08);
+  --border-strong:rgba(0,0,0,.15);
+  --accent:#d92b48;
+  --accent-ink:#ffffff;
+  --accent-soft:rgba(217,43,72,.10);
+  --spot:rgba(0,0,0,.035);
+  --shadow:0 18px 48px rgba(0,0,0,.10);
+}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:400 15px/1.6 var(--sans);
+  -webkit-font-smoothing:antialiased;
+  font-feature-settings:"cv02","cv03","cv04","cv11";
+}
+a{color:inherit;text-decoration:none}
+button{
+  font:inherit;color:inherit;background:none;border:0;cursor:pointer;
+  transition:transform 140ms var(--ease),background-color 180ms var(--ease),border-color 180ms var(--ease),color 180ms var(--ease);
+}
+button:active,a.btn:active{transform:scale(.985)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:12.5px}
+
+/* Top Navigation */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:color-mix(in srgb,var(--bg) 84%,transparent);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+}
+.topbar-in{
+  max-width:1120px;margin:0 auto;padding:0 24px;height:56px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:.02em}
+.brand-mark{
+  width:24px;height:24px;border-radius:7px;background:var(--accent);color:var(--accent-ink);
+  display:grid;place-items:center;font-weight:600;font-size:13px;
+}
+.nav-links{display:flex;align-items:center;gap:4px}
+.nav-links a{
+  padding:6px 10px;border-radius:8px;font-size:13.5px;color:var(--ink-2);
+  transition:color 160ms var(--ease),background-color 160ms var(--ease);
+}
+.nav-links a:hover{color:var(--ink);background:var(--surface)}
+.nav-actions{display:flex;align-items:center;gap:6px}
+.chip-btn{
+  height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface);font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px;
+}
+.chip-btn:hover{color:var(--ink);border-color:var(--border-strong)}
+
+/* Container & Sections */
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+section{padding:72px 0;border-bottom:1px solid var(--border)}
+section:last-of-type{border-bottom:0}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+.sec-head h2{margin:0;font-size:24px;font-weight:600;letter-spacing:-.02em}
+.sec-head p{margin:0;color:var(--ink-2);font-size:14px;max-width:520px}
+
+/* Hero */
+.hero{padding:64px 0 72px}
+.hero-meta{
+  display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);color:var(--ink-2);font-size:12.5px;margin-bottom:20px;
+}
+.hero-dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.hero h1{
+  margin:0 0 16px;font-size:clamp(34px,5.2vw,54px);line-height:1.08;
+  font-weight:600;letter-spacing:-.035em;max-width:820px;
+}
+.hero-sub{margin:0 0 28px;font-size:17px;line-height:1.55;color:var(--ink-2);max-width:660px}
+.hero-cta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:10px;
+  font-size:14px;font-weight:500;border:1px solid var(--border);background:var(--surface);color:var(--ink);
+  transition:transform 140ms var(--ease),background-color 180ms var(--ease),border-color 180ms var(--ease);
+}
+.btn:hover{border-color:var(--border-strong);background:var(--surface-2)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.btn-primary:hover{background:color-mix(in srgb,var(--accent) 90%,#fff);border-color:transparent}
+.hero-footnote{font-size:12.5px;color:var(--ink-3);display:flex;gap:14px;flex-wrap:wrap;margin-bottom:40px}
+
+/* Interactive Browser Preview */
+.preview-shell{
+  border-radius:16px;border:1px solid var(--border-strong);background:var(--surface);
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.preview-controls{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-2);
+}
+.preview-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.p-chip{
+  height:28px;padding:0 10px;border-radius:7px;font-size:12px;color:var(--ink-2);
+  border:1px solid var(--border);background:var(--surface);display:inline-flex;align-items:center;gap:6px;
+}
+.p-chip.on{color:var(--ink);border-color:var(--accent);background:var(--accent-soft)}
+.p-dot{width:9px;height:9px;border-radius:50%}
+
+.stage{
+  padding:20px;
+  background:radial-gradient(circle at 18% 22%,#3d2438 0,transparent 48%),
+             radial-gradient(circle at 82% 78%,#163242 0,transparent 50%),
+             #111218;
+  transition:background 260ms var(--ease);
+}
+.browser-win{
+  --w-chrome:#1b1518;--w-bar:#271c20;--w-canvas:#141013;--w-entry:#1c1a21;
+  --w-ink:#fff7f7;--w-muted:#bdb4c4;--w-border:#483237;--w-tab:#502c35;--w-accent:#ff6073;
+  border-radius:12px;overflow:hidden;border:1px solid var(--w-border);
+  color:var(--w-ink);background:var(--w-canvas);box-shadow:0 18px 44px rgba(0,0,0,.45);
+  transition:background-color 240ms var(--ease),border-color 240ms var(--ease);
+}
+.browser-win.glass{
+  background:color-mix(in srgb,var(--w-canvas) 22%,transparent);
+  backdrop-filter:blur(22px) saturate(145%);
+  border-color:rgba(255,255,255,.18);
+}
+.w-top{
+  height:38px;padding:0 12px;display:flex;align-items:center;gap:8px;
+  background:var(--w-chrome);border-bottom:1px solid var(--w-border);
+}
+.browser-win.glass .w-top{background:color-mix(in srgb,var(--w-chrome) 18%,transparent);border-color:rgba(255,255,255,.10)}
+.w-lights{display:flex;gap:7px;margin-right:4px}
+.w-lights i{width:12px;height:12px;border-radius:50%;display:block}
+.w-lights i:nth-child(1){background:#d94426}
+.w-lights i:nth-child(2){background:#e7be3a}
+.w-lights i:nth-child(3){background:#86bc46}
+.w-tab{
+  height:26px;padding:0 10px;border-radius:7px;font-size:12px;display:inline-flex;align-items:center;gap:6px;
+  color:var(--w-muted);
+}
+.w-tab.on{background:var(--w-tab);color:var(--w-ink)}
+.browser-win.glass .w-tab.on{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+.w-nav{
+  height:42px;padding:0 12px;display:flex;align-items:center;gap:8px;
+  background:var(--w-bar);border-bottom:1px solid var(--w-border);
+}
+.browser-win.glass .w-nav,.browser-win.glass .w-bm{background:color-mix(in srgb,var(--w-bar) 24%,transparent);border-color:rgba(255,255,255,.10)}
+.w-addr{
+  flex:1;height:28px;border-radius:8px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;
+  background:var(--w-entry);border:1px solid var(--w-border);font-size:12px;color:var(--w-muted);
+}
+.browser-win.glass .w-addr{background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.16)}
+.w-ram{
+  height:24px;padding:0 8px;border-radius:999px;background:var(--w-entry);border:1px solid var(--w-border);
+  font-size:11px;font-family:var(--mono);color:#61dac1;display:inline-flex;align-items:center;
+}
+.w-bm{
+  height:30px;padding:0 12px;display:flex;align-items:center;gap:10px;
+  background:var(--w-bar);border-bottom:1px solid var(--w-border);font-size:11.5px;color:var(--w-muted);overflow:hidden;
+}
+.w-bm-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--w-ink)}
+.w-bm-dot{width:10px;height:10px;border-radius:3px;background:var(--w-accent);opacity:.85}
+.w-body{padding:28px 24px 32px;text-align:center}
+.w-body h3{margin:6px 0 16px;font-size:28px;font-weight:600;letter-spacing:-.03em}
+.w-search{
+  max-width:400px;height:38px;margin:0 auto 20px;border-radius:10px;padding:0 14px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--w-entry);border:1px solid var(--w-border);font-size:12.5px;color:var(--w-muted);
+}
+.browser-win.glass .w-search,.browser-win.glass .w-tile{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16)}
+.w-tiles{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.w-tile{
+  height:36px;border-radius:9px;background:var(--w-entry);border:1px solid var(--w-border);
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--w-ink);
+}
+
+/* README Editorial Block */
+.readme{display:grid;grid-template-columns:220px 1fr;gap:32px;align-items:start}
+.readme-side{font-family:var(--mono);font-size:12px;color:var(--ink-3);display:grid;gap:6px}
+.readme-body{display:grid;gap:14px;max-width:680px;color:var(--ink-2);font-size:15.5px}
+.readme-body p{margin:0}
+.readme-body strong{color:var(--ink);font-weight:500}
+
+/* Metrics / Speed Grid */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.metric{
+  position:relative;overflow:hidden;padding:20px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--border);
+}
+.metric-val{font-size:28px;font-weight:600;letter-spacing:-.03em;margin-bottom:4px}
+.metric-lbl{font-size:13px;color:var(--ink-2)}
+.metric-sub{font-size:12px;color:var(--ink-3);margin-top:6px;font-family:var(--mono)}
+
+/* Feature Grid (with subtle pointer spotlight) */
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card{
+  position:relative;overflow:hidden;padding:22px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--border);
+  transition:border-color 180ms var(--ease);
+}
+.card::before,.metric::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),var(--spot),transparent 70%);
+  transition:opacity 220ms var(--ease);
+}
+.card:hover::before,.metric:hover::before{opacity:1}
+.card:hover{border-color:var(--border-strong)}
+.card-icon{
+  width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);
+  display:grid;place-items:center;margin-bottom:14px;color:var(--accent);
+}
+.card h3{margin:0 0 8px;font-size:15.5px;font-weight:600;letter-spacing:-.01em}
+.card p{margin:0;font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.kbd-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+kbd{
+  font-family:var(--mono);font-size:11.5px;padding:2px 6px;border-radius:5px;
+  border:1px solid var(--border-strong);background:var(--surface-2);color:var(--ink-2);
+}
+
+/* Spec Table */
+.spec-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.spec-table th,.spec-table td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--border);font-size:13.5px}
+.spec-table tr:last-child td{border-bottom:0}
+.spec-table th{color:var(--ink-3);font-weight:500;width:240px;font-family:var(--mono);font-size:12px}
+.spec-table td{color:var(--ink-2)}
+.spec-table td strong{color:var(--ink);font-weight:500}
+
+/* Footer */
+footer{padding:40px 0 56px;color:var(--ink-3);font-size:13px}
+.foot-in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* Subtle entrance */
+.reveal{opacity:0;transform:translateY(8px);transition:opacity 320ms var(--ease),transform 320ms var(--ease)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none!important;animation:none!important}
+  .reveal{opacity:1;transform:none}
+}
+@media (max-width:860px){
+  .readme{grid-template-columns:1fr;gap:12px}
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .grid-3,.grid-2{grid-template-columns:1fr}
+  .w-tiles{grid-template-columns:repeat(2,1fr)}
+  .nav-links{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a href="#" class="brand">
+      <span class="brand-mark">N</span>
+      <span>NEGATIVE</span>
+    </a>
+    <nav class="nav-links" aria-label="Bölümler">
+      <a href="#readme" data-i18n="nav_readme">README</a>
+      <a href="#speed" data-i18n="nav_speed">Performans</a>
+      <a href="#features" data-i18n="nav_features">Özellikler</a>
+      <a href="#specs" data-i18n="nav_specs">Teknik ayrıntılar</a>
+    </nav>
+    <div class="nav-actions">
+      <button id="langBtn" class="chip-btn mono" title="Dil değiştir">EN</button>
+      <button id="themeBtn" class="chip-btn" title="Tema değiştir" aria-label="Tema değiştir">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-meta">
+        <span class="hero-dot"></span>
+        <span class="mono" data-i18n="hero_meta">Rust 2021 · Windows x64 (1.66 MB) · macOS Apple Silicon (802 KB)</span>
+      </div>
+      <h1 data-i18n="hero_title">Windows ve macOS için Rust ile yazılmış hafif tarayıcı</h1>
+      <p class="hero-sub" data-i18n="hero_sub">
+        NEGATIVE, arka planda gereksiz servis çalıştırmayan, otomatik sekme uykusuna, dahili reklam/izleyici engelleyiciye, 12 dahili renk temasına ve gerçek Windows 11 Liquid Glass desteğine sahip tek dosyalık bir tarayıcıdır.
+      </p>
+      <div class="hero-cta">
+        <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.0.0-beta/NEGATIVE-1.0.0-beta-Setup.exe" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>
+          <span data-i18n="cta_win">Windows Kurulum İndir (v1.0.0 Beta)</span>
+        </a>
+        <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.0.0-beta/NEGATIVE-macOS-aarch64-apple-darwin.dmg" class="btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          <span data-i18n="cta_mac">macOS Apple Silicon (.dmg · 802 KB)</span>
+        </a>
+      </div>
+      <div class="hero-footnote mono">
+        <span data-i18n="fn_1">WebView2 (Windows) / WKWebView (macOS)</span>
+        <span>·</span>
+        <span data-i18n="fn_2">LTO Fat · Strip Symbols</span>
+        <span>·</span>
+        <span data-i18n="fn_3">7 arayüz dili</span>
+      </div>
+
+      <!-- Interactive App Preview -->
+      <div class="preview-shell reveal">
+        <div class="preview-controls">
+          <div class="preview-tabs" id="previewThemes">
+            <button class="p-chip on" data-p="classic"><span class="p-dot" style="background:#ff6073"></span>Negative Klasik</button>
+            <button class="p-chip" data-p="deep-tide"><span class="p-dot" style="background:#3dd6c6"></span>Deep Tide</button>
+            <button class="p-chip" data-p="oled"><span class="p-dot" style="background:#60cdff"></span>OLED Siyah</button>
+            <button class="p-chip" data-p="glacier"><span class="p-dot" style="background:#7faef5"></span>Glacier</button>
+            <button class="p-chip" data-p="catppuccin"><span class="p-dot" style="background:#94e2d5"></span>Catppuccin</button>
+          </div>
+          <button id="glassToggle" class="p-chip on" data-i18n="preview_glass">Liquid Glass: Açık</button>
+        </div>
+        <div class="stage">
+          <div class="browser-win glass" id="browserWin">
+            <div class="w-top">
+              <div class="w-lights"><i></i><i></i><i></i></div>
+              <div class="w-tab on"><span>Yeni sekme</span></div>
+              <div class="w-tab"><span>github.com</span></div>
+              <div class="w-tab"><span>rust-lang.org</span></div>
+            </div>
+            <div class="w-nav">
+              <span style="color:var(--w-muted);font-size:14px">‹ › ⟳ ⌂</span>
+              <div class="w-addr">
+                <span data-i18n="prev_addr">Web’de arayın veya adres girin</span>
+                <span class="mono" style="font-size:11px">Ctrl+L</span>
+              </div>
+              <span class="w-ram num">142 MiB</span>
+            </div>
+            <div class="w-bm">
+              <span style="color:var(--w-accent);font-weight:600">☆</span>
+              <span class="w-bm-item"><span class="w-bm-dot"></span>GitHub</span>
+              <span class="w-bm-item"><span class="w-bm-dot"></span>YouTube</span>
+              <span class="w-bm-item"><span class="w-bm-dot"></span>Wikipedia</span>
+              <span style="margin-left:auto;font-weight:700">»</span>
+            </div>
+            <div class="w-body">
+              <div class="mono" style="color:var(--w-accent);letter-spacing:.22em;font-size:11px">NEGATIVE</div>
+              <h3 data-i18n="prev_newtab">Yeni sekme</h3>
+              <div class="w-search">
+                <span data-i18n="prev_search">Web’de ara</span>
+                <span>↗</span>
+              </div>
+              <div class="w-tiles">
+                <div class="w-tile">Google</div>
+                <div class="w-tile">YouTube</div>
+                <div class="w-tile">GitHub</div>
+                <div class="w-tile">Wikipedia</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- README -->
+  <section id="readme">
+    <div class="wrap">
+      <div class="readme reveal">
+        <div class="readme-side">
+          <strong style="color:var(--ink)">README</strong>
+          <span>Windows · Win32 + WebView2</span>
+          <span>macOS · tao + wry + WKWebView</span>
+          <span>Rust 2021 · LTO Fat</span>
+        </div>
+        <div class="readme-body">
+          <p data-i18n="readme_p1">
+            <strong>NEGATIVE</strong>, sistemde zaten bulunan tarayıcı motorunu (Windows’ta Microsoft Edge WebView2, macOS’ta WKWebView) saf Rust bir kabukla yönetir. Bu sayede ikinci bir 300 MB’lık tarayıcı motoru kopyası taşımaz; kurulum dosyası Windows’ta <strong>1.66 MB</strong>, macOS Apple Silicon’da <strong>802 KB</strong> boyutundadır.
+          </p>
+          <p data-i18n="readme_p2">
+            Pencere yönetimi, Windows 11 DWM Acrylic/Mica cam efektleri, masaüstü kısayolu ve varsayılan tarayıcı kaydı (Win32 COM &amp; Registry), bellek/CPU süreci ölçümü, yerel site yayını ve diğer tarayıcılardan SQLite geçmiş aktarımı harici PowerShell veya Python süreci başlatmadan doğrudan Rust ile çalışır.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Speed -->
+  <section id="speed">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <h2 data-i18n="speed_title">Performans ve bellek yönetimi</h2>
+        <p data-i18n="speed_sub">Ölçülebilir dosya boyutları, donanım hızlandırmalı motor bayrakları ve kontrollü sekme uykusu.</p>
+      </div>
+
+      <div class="metrics reveal">
+        <div class="metric">
+          <div class="metric-val num">1.66 MB</div>
+          <div class="metric-lbl" data-i18n="m1_l">Windows tek dosya</div>
+          <div class="metric-sub">NEGATIVE.exe · x64</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val num">802 KB</div>
+          <div class="metric-lbl" data-i18n="m2_l">macOS disk imajı</div>
+          <div class="metric-sub">Apple Silicon · arm64</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val num">4 mod</div>
+          <div class="metric-lbl" data-i18n="m3_l">Sekme uyku politikası</div>
+          <div class="metric-sub">30s / Dengeli / Hızlı / Kapasite</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val num">12 tema</div>
+          <div class="metric-lbl" data-i18n="m4_l">Dahili renk paleti</div>
+          <div class="metric-sub">Klasik · Fluent · Liquid Glass</div>
+        </div>
+      </div>
+
+      <div class="grid-2 reveal">
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>
+          </div>
+          <h3 data-i18n="s1_t">Donanım hızlandırmalı Chromium bayrakları</h3>
+          <p data-i18n="s1_d">WebView2 ortamı GPU rasterization, zero-copy, ParallelDownloading ve BackForwardCache açık; arka plan ağ yoklamaları, bileşen güncelleyici ve telemetri kapalı olarak başlar.</p>
+        </div>
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </div>
+          <h3 data-i18n="s2_t">Otomatik sekme uykusu ve RAM eşiği</h3>
+          <p data-i18n="s2_d">Boşta kalan arka plan sekmelerini 30 saniyeden 10 dakikaya kadar seçtiğin sürede veya belirlediğin RAM eşiği (512 MiB – 3 GiB) aşıldığında otomatik uyutur. Ses çalan ve sabitlenen sekmeler korunur.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <h2 data-i18n="feat_title">Özellikler</h2>
+        <p data-i18n="feat_sub">Tarayıcının içinde halihazırda çalışan tüm araçlar.</p>
+      </div>
+
+      <div class="grid-3 reveal">
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+          </div>
+          <h3 data-i18n="f1_t">Sekme Radarı, Gruplar ve Yan Yana</h3>
+          <p data-i18n="f1_d">Açık sekmeleri canlı önizlemeyle ara, grupla, kilitle, yinelenen sekmeleri kapat veya iki siteyi tek pencerede yan yana aç.</p>
+          <div class="kbd-row"><kbd>Ctrl+Shift+A</kbd><kbd>Ctrl+K</kbd></div>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18"/></svg>
+          </div>
+          <h3 data-i18n="f2_t">12 Renk Teması ve Liquid Glass</h3>
+          <p data-i18n="f2_d">Deep Tide, Glacier, Solarized, OLED Siyah, Catppuccin, Nord, Dracula, Tokyo City ve Gruvbox paletleri; Windows 11 Acrylic/Mica/Mica Alt cam opaklığı (%0–%75) ve köşe yuvarlaklığı (0–24 px).</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          </div>
+          <h3 data-i18n="f3_t">Diğer Tarayıcılardan Veri Aktarımı</h3>
+          <p data-i18n="f3_d">Chrome, Edge, Brave, Opera, Opera GX, Vivaldi ve Firefox profillerini algılar; yer işaretlerini (2000’e kadar), saf Rust SQLite okuyucuyla geçmişi, eklentileri ve CSV şifre dosyalarını aktarır.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3 data-i18n="f4_t">Gizlilik ve Reklam Engelleyici</h3>
+          <p data-i18n="f4_d">Üçüncü taraf reklam ve izleyici alan adlarını engeller, site bazlı kamera/mikrofon/konum izinlerini yönetir, ekran dışı görselleri erteleyebilir ve gizli pencere açar.</p>
+          <div class="kbd-row"><kbd>Ctrl+Shift+N</kbd></div>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </div>
+          <h3 data-i18n="f5_t">Eklentiler ve Yerel Site Yayını</h3>
+          <p data-i18n="f5_d">Chrome Web Mağazası paketlerini veya klasör halindeki Chromium eklentilerini yükler; ayrıca bilgisayardaki herhangi bir HTML klasörünü yerel ağda veya cloudflared ile yayına alabilir.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-icon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </div>
+          <h3 data-i18n="f6_t">Kısayollar, Notlar ve Görev Yöneticisi</h3>
+          <p data-i18n="f6_d">URL altı simgeli yer işaretleri çubuğu (taşanlar için » menüsü), ana sayfa kısayolları, okuma listesi, notlar ve pano geçmişi, şifre yöneticisi ve canlı RAM/CPU/ağ istatistikleri.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Technical Specs & Download -->
+  <section id="specs">
+    <div class="wrap">
+      <div class="sec-head reveal" id="download">
+        <h2 data-i18n="spec_title">Teknik ayrıntılar</h2>
+        <p data-i18n="spec_sub">Doğrudan kaynak kodundan doğrulanmış mimari özeti.</p>
+      </div>
+
+      <table class="spec-table reveal">
+        <tbody>
+          <tr>
+            <th data-i18n="t_win">Windows sürümü</th>
+            <td><strong>NEGATIVE.exe</strong> · <span class="num">1.66 MB</span> · Rust 2021 + Win32 + DWM (Acrylic / Mica / Mica Alt) + Microsoft Edge WebView2</td>
+          </tr>
+          <tr>
+            <th data-i18n="t_mac">macOS sürümü</th>
+            <td><strong>NEGATIVE-macOS-aarch64-apple-darwin.dmg</strong> · <span class="num">802 KB</span> · Rust 2021 + tao + wry + NSVisualEffectView (WKWebView)</td>
+          </tr>
+          <tr>
+            <th data-i18n="t_opt">Derleme profili</th>
+            <td class="mono">opt-level = 3 · lto = "fat" · codegen-units = 1 · strip = "symbols" · panic = "abort"</td>
+          </tr>
+          <tr>
+            <th data-i18n="t_rust">Saf Rust modülleri</th>
+            <td data-i18n="t_rust_v">Pencere/DWM yönetimi, Win32 COM/Registry kurulumu, SQLite 3 B-tree geçmiş okuyucu, süreç bellek/CPU izleyici, yerel HTTP site yayını, profil yönetimi.</td>
+          </tr>
+          <tr>
+            <th data-i18n="t_lang">Desteklenen diller</th>
+            <td>Türkçe, English, Русский, Deutsch, Français, Español, Italiano</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <span><strong>NEGATIVE</strong> · Rust Browser</span>
+    <span class="mono" data-i18n="foot_note">Tüm teknik veriler gerçek derlemeden alınmıştır.</span>
+  </div>
+</footer>
+
+<script>
+const I18N = {
+  tr: {
+    nav_readme:'README', nav_speed:'Performans', nav_features:'Özellikler', nav_specs:'Teknik ayrıntılar',
+    hero_meta:'Rust 2021 · Windows x64 (1.66 MB) · macOS Apple Silicon (802 KB)',
+    hero_title:'Windows ve macOS için Rust ile yazılmış hafif tarayıcı',
+    hero_sub:'NEGATIVE, arka planda gereksiz servis çalıştırmayan, otomatik sekme uykusuna, dahili reklam/izleyici engelleyiciye, 12 dahili renk temasına ve gerçek Windows 11 Liquid Glass desteğine sahip tek dosyalık bir tarayıcıdır.',
+    cta_win:'Windows için indir (1.66 MB)', cta_mac:'macOS Apple Silicon (.dmg · 802 KB)',
+    fn_1:'WebView2 (Windows) / WKWebView (macOS)', fn_2:'LTO Fat · Strip Symbols', fn_3:'7 arayüz dili',
+    preview_glass:'Liquid Glass: Açık', preview_glass_off:'Liquid Glass: Kapalı',
+    prev_addr:'Web’de arayın veya adres girin', prev_newtab:'Yeni sekme', prev_search:'Web’de ara',
+    readme_p1:'<strong>NEGATIVE</strong>, sistemde zaten bulunan tarayıcı motorunu (Windows’ta Microsoft Edge WebView2, macOS’ta WKWebView) saf Rust bir kabukla yönetir. Bu sayede ikinci bir 300 MB’lık tarayıcı motoru kopyası taşımaz; kurulum dosyası Windows’ta <strong>1.66 MB</strong>, macOS Apple Silicon’da <strong>802 KB</strong> boyutundadır.',
+    readme_p2:'Pencere yönetimi, Windows 11 DWM Acrylic/Mica cam efektleri, masaüstü kısayolu ve varsayılan tarayıcı kaydı (Win32 COM &amp; Registry), bellek/CPU süreci ölçümü, yerel site yayını ve diğer tarayıcılardan SQLite geçmiş aktarımı harici PowerShell veya Python süreci başlatmadan doğrudan Rust ile çalışır.',
+    speed_title:'Performans ve bellek yönetimi', speed_sub:'Ölçülebilir dosya boyutları, donanım hızlandırmalı motor bayrakları ve kontrollü sekme uykusu.',
+    m1_l:'Windows tek dosya', m2_l:'macOS disk imajı', m3_l:'Sekme uyku politikası', m4_l:'Dahili renk paleti',
+    s1_t:'Donanım hızlandırmalı Chromium bayrakları', s1_d:'WebView2 ortamı GPU rasterization, zero-copy, ParallelDownloading ve BackForwardCache açık; arka plan ağ yoklamaları, bileşen güncelleyici ve telemetri kapalı olarak başlar.',
+    s2_t:'Otomatik sekme uykusu ve RAM eşiği', s2_d:'Boşta kalan arka plan sekmelerini 30 saniyeden 10 dakikaya kadar seçtiğin sürede veya belirlediğin RAM eşiği (512 MiB – 3 GiB) aşıldığında otomatik uyutur. Ses çalan ve sabitlenen sekmeler korunur.',
+    feat_title:'Özellikler', feat_sub:'Tarayıcının içinde halihazırda çalışan tüm araçlar.',
+    f1_t:'Sekme Radarı, Gruplar ve Yan Yana', f1_d:'Açık sekmeleri canlı önizlemeyle ara, grupla, kilitle, yinelenen sekmeleri kapat veya iki siteyi tek pencerede yan yana aç.',
+    f2_t:'12 Renk Teması ve Liquid Glass', f2_d:'Deep Tide, Glacier, Solarized, OLED Siyah, Catppuccin, Nord, Dracula, Tokyo City ve Gruvbox paletleri; Windows 11 Acrylic/Mica/Mica Alt cam opaklığı (%0–%75) ve köşe yuvarlaklığı (0–24 px).',
+    f3_t:'Diğer Tarayıcılardan Veri Aktarımı', f3_d:'Chrome, Edge, Brave, Opera, Opera GX, Vivaldi ve Firefox profillerini algılar; yer işaretlerini (2000’e kadar), saf Rust SQLite okuyucuyla geçmişi, eklentileri ve CSV şifre dosyalarını aktarır.',
+    f4_t:'Gizlilik ve Reklam Engelleyici', f4_d:'Üçüncü taraf reklam ve izleyici alan adlarını engeller, site bazlı kamera/mikrofon/konum izinlerini yönetir, ekran dışı görselleri erteleyebilir ve gizli pencere açar.',
+    f5_t:'Eklentiler ve Yerel Site Yayını', f5_d:'Chrome Web Mağazası paketlerini veya klasör halindeki Chromium eklentilerini yükler; ayrıca bilgisayardaki herhangi bir HTML klasörünü yerel ağda veya cloudflared ile yayına alabilir.',
+    f6_t:'Kısayollar, Notlar ve Görev Yöneticisi', f6_d:'URL altı simgeli yer işaretleri çubuğu (taşanlar için » menüsü), ana sayfa kısayolları, okuma listesi, notlar ve pano geçmişi, şifre yöneticisi ve canlı RAM/CPU/ağ istatistikleri.',
+    spec_title:'Teknik ayrıntılar', spec_sub:'Doğrudan kaynak kodundan doğrulanmış mimari özeti.',
+    t_win:'Windows sürümü', t_mac:'macOS sürümü', t_opt:'Derleme profili', t_rust:'Saf Rust modülleri', t_lang:'Desteklenen diller',
+    t_rust_v:'Pencere/DWM yönetimi, Win32 COM/Registry kurulumu, SQLite 3 B-tree geçmiş okuyucu, süreç bellek/CPU izleyici, yerel HTTP site yayını, profil yönetimi.',
+    foot_note:'Tüm teknik veriler gerçek derlemeden alınmıştır.'
+  },
+  en: {
+    nav_readme:'README', nav_speed:'Performance', nav_features:'Features', nav_specs:'Technical specs',
+    hero_meta:'Rust 2021 · Windows x64 (1.66 MB) · macOS Apple Silicon (802 KB)',
+    hero_title:'A lightweight browser for Windows and macOS, built in Rust',
+    hero_sub:'NEGATIVE is a single-binary browser with automatic tab sleep, built-in ad and tracker blocking, 12 built-in color themes, and native Windows 11 Liquid Glass support.',
+    cta_win:'Download for Windows (1.66 MB)', cta_mac:'macOS Apple Silicon (.dmg · 802 KB)',
+    fn_1:'WebView2 (Windows) / WKWebView (macOS)', fn_2:'LTO Fat · Strip Symbols', fn_3:'7 UI languages',
+    preview_glass:'Liquid Glass: On', preview_glass_off:'Liquid Glass: Off',
+    prev_addr:'Search the web or enter an address', prev_newtab:'New tab', prev_search:'Search the web',
+    readme_p1:'<strong>NEGATIVE</strong> drives the system web engine already on your machine (Microsoft Edge WebView2 on Windows, WKWebView on macOS) from a native Rust shell. It avoids bundling a duplicate 300 MB engine, keeping the binary at <strong>1.66 MB</strong> on Windows and <strong>802 KB</strong> as an Apple Silicon DMG.',
+    readme_p2:'Window chrome, Windows 11 DWM Acrylic/Mica backdrops, Win32 COM &amp; Registry installation, process RAM/CPU sampling, local static site hosting, and SQLite 3 history import all run directly in Rust without spawning PowerShell or Python.',
+    speed_title:'Performance and memory control', speed_sub:'Measured binary sizes, hardware-accelerated engine flags, and configurable tab sleep.',
+    m1_l:'Windows single binary', m2_l:'macOS disk image', m3_l:'Tab sleep policies', m4_l:'Built-in color palettes',
+    s1_t:'Hardware-accelerated Chromium flags', s1_d:'WebView2 launches with GPU rasterization, zero-copy, ParallelDownloading, and BackForwardCache enabled while disabling background networking, component updates, and telemetry.',
+    s2_t:'Automatic tab sleep and RAM threshold', s2_d:'Suspends idle background tabs from 30 seconds to 10 minutes or when memory crosses your chosen threshold (512 MiB – 3 GiB). Pinned tabs and tabs playing audio stay awake.',
+    feat_title:'Features', feat_sub:'Every tool currently shipping inside NEGATIVE.',
+    f1_t:'Tab Radar, Groups, and Split View', f1_d:'Search open tabs with live previews, group by site, lock tabs, close duplicates, or view two pages side by side.',
+    f2_t:'12 Color Themes and Liquid Glass', f2_d:'Deep Tide, Glacier, Solarized, OLED Black, Catppuccin, Nord, Dracula, Tokyo City, and Gruvbox palettes with Windows 11 Acrylic/Mica/Mica Alt opacity (0–75%) and corner roundness (0–24 px).',
+    f3_t:'Import from Other Browsers', f3_d:'Detects Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, and Firefox profiles to import up to 2,000 bookmarks, history via a pure-Rust SQLite reader, extensions, and CSV password exports.',
+    f4_t:'Privacy and Ad Blocking', f4_d:'Blocks common third-party ad and tracker domains, controls per-site camera/mic/location permissions, defers offscreen images, and supports private windows.',
+    f5_t:'Extensions and Local Site Hosting', f5_d:'Loads Chrome Web Store packages or unpacked Chromium extensions, and serves any local HTML folder over localhost or a cloudflared public link.',
+    f6_t:'Shortcuts, Notes, and Task Manager', f6_d:'Favicon bookmarks bar under the URL bar with a » overflow menu, home shortcuts, reading list, notes and clipboard history, password manager, and live RAM/CPU/network stats.',
+    spec_title:'Technical specs', spec_sub:'Architecture summary verified directly from the source.',
+    t_win:'Windows build', t_mac:'macOS build', t_opt:'Release profile', t_rust:'Pure Rust modules', t_lang:'Supported languages',
+    t_rust_v:'Window/DWM management, Win32 COM/Registry setup, SQLite 3 B-tree history reader, process RAM/CPU monitor, local HTTP site hosting, profile manager.',
+    foot_note:'All technical figures come directly from the compiled builds.'
+  }
+};
+
+const PREVIEWS = {
+  classic:    {chrome:'#1b1518',bar:'#271c20',canvas:'#141013',entry:'#1c1a21',ink:'#fff7f7',muted:'#bdb4c4',border:'#483237',tab:'#502c35',accent:'#ff6073'},
+  'deep-tide':{chrome:'#0E1A24',bar:'#11202C',canvas:'#0B141C',entry:'#152633',ink:'#E4EEF3',muted:'#A9BFCC',border:'#254252',tab:'#1D3444',accent:'#3DD6C6'},
+  oled:       {chrome:'#000000',bar:'#050505',canvas:'#000000',entry:'#0A0A0A',ink:'#FFFFFF',muted:'#B8B8B8',border:'#262626',tab:'#141414',accent:'#60CDFF'},
+  glacier:    {chrome:'#14191F',bar:'#10151A',canvas:'#0F1318',entry:'#1B222A',ink:'#E6ECF2',muted:'#AAB8C6',border:'#2C3846',tab:'#25303B',accent:'#7FAEF5'},
+  catppuccin: {chrome:'#181825',bar:'#1E1E2E',canvas:'#1E1E2E',entry:'#181825',ink:'#CDD6F4',muted:'#9399B2',border:'#313244',tab:'#313244',accent:'#94E2D5'}
+};
+
+let lang = 'tr', glassOn = true;
+function setLang(next) {
+  lang = next;
+  document.documentElement.lang = lang;
+  document.getElementById('langBtn').textContent = lang === 'tr' ? 'EN' : 'TR';
+  const dict = I18N[lang];
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    const key = el.dataset.i18n;
+    if (key === 'preview_glass') {
+      el.textContent = glassOn ? dict.preview_glass : dict.preview_glass_off;
+    } else if (key.startsWith('readme_')) {
+      el.innerHTML = dict[key];
+    } else if (dict[key]) {
+      el.textContent = dict[key];
+    }
+  }
+}
+document.getElementById('langBtn').onclick = () => setLang(lang === 'tr' ? 'en' : 'tr');
+
+document.getElementById('themeBtn').onclick = () => {
+  const cur = document.documentElement.dataset.theme;
+  const sysLight = matchMedia('(prefers-color-scheme: light)').matches;
+  const isLight = cur ? cur === 'light' : sysLight;
+  document.documentElement.dataset.theme = isLight ? 'dark' : 'light';
+};
+
+const win = document.getElementById('browserWin');
+for (const btn of document.querySelectorAll('#previewThemes button')) {
+  btn.onclick = () => {
+    document.querySelectorAll('#previewThemes button').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    const p = PREVIEWS[btn.dataset.p];
+    for (const [k, v] of Object.entries(p)) win.style.setProperty('--w-' + k, v);
+  };
+}
+document.getElementById('glassToggle').onclick = e => {
+  glassOn = !glassOn;
+  win.classList.toggle('glass', glassOn);
+  e.currentTarget.classList.toggle('on', glassOn);
+  e.currentTarget.textContent = glassOn ? I18N[lang].preview_glass : I18N[lang].preview_glass_off;
+};
+
+/* Subtle tactile pointer spotlight on cards & metrics */
+for (const el of document.querySelectorAll('.card,.metric')) {
+  el.addEventListener('pointermove', e => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+}
+
+/* Restraint scroll reveal */
+const io = new IntersectionObserver(entries => {
+  for (const en of entries) {
+    if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+  }
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+</script>
+</body>
+</html>
