@@ -320,6 +320,7 @@ impl Browser {
         if self.tools.split==Some(self.tabs[index].id){self.tools.split=Some(self.tabs[self.active].id);}
         if index != self.active && self.page_fullscreen { self.set_fullscreen(false); }
         if index != self.active {
+            self.overlay = false;
             if self.ui.editor {
                 self.ui.editor = false;
                 if let Some(p) = &self.tabs[self.active].page {
@@ -338,6 +339,10 @@ impl Browser {
             tab.sleep = Sleep::Awake;
         }
         if let Some(page) = &tab.page {
+            self.overlay = false;
+            if self.bounds.right <= self.bounds.left || self.bounds.bottom <= self.bounds.top {
+                self.bounds = self.ui.layout();
+            }
             page.show(self.bounds);
             if focus { let _ = page.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
         } else if focus {
@@ -399,6 +404,7 @@ impl Browser {
     }
 
     unsafe fn go(&mut self, url: Url) {
+        self.overlay = false;
         self.ui.close_menus();
         self.ui.extension_action.close();
         let mut url = url;
@@ -812,7 +818,7 @@ impl Browser {
                 }
                 self.ui.send(&format!("notice:{name} WordPress eklentisi bu sayfaya (yerel) eklendi."));
             }
-            Event::Chrome(c)=>{self.ui.shell=Some(c);self.ui.capture_shell_hwnd();self.ui.layout();self.ui.last.clear();self.setup_sampler();self.publish_memory();}
+            Event::Chrome(c)=>{self.ui.shell=Some(c);self.ui.capture_shell_hwnd();self.bounds=self.ui.layout();self.ui.last.clear();self.setup_sampler();self.publish_memory();}
             Event::MediaChecked(id,safe)=>{if let Some((i,t))=self.tabs.iter_mut().enumerate().find(|(_,t)|t.id==id){if t.sleep!=Sleep::Pending||!safe||t.downloads.iter().any(download_in_progress)||self.tools.split==Some(id)||i==self.active||t.keep||t.navigation.is_some()||is_excluded(&self.excluded,&t.url)||!t.page.as_ref().is_some_and(|p|p.suspend(self.ui.hwnd,id)){t.sleep=Sleep::Awake;}}}
             Event::Command(cmd)=>{let (op,arg)=cmd.split_once(' ').unwrap_or((&cmd,""));let mut ids=arg.split_whitespace().filter_map(|v|v.parse::<u32>().ok());let ix=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id));
             if self.extra(op,arg){self.refresh();return;}
@@ -1239,7 +1245,13 @@ impl Browser {
         }
         let full=home||self.overlay;
         if full!=self.ui.full{self.ui.full=full;self.resize();}
-        if let Some(page)=&self.tabs[self.active].page{if self.overlay{page.hide();}}
+        else if !full && (self.bounds.right <= self.bounds.left || self.bounds.bottom <= self.bounds.top) {
+            self.bounds = self.ui.layout();
+        }
+        if let Some(page)=&self.tabs[self.active].page{
+            if self.overlay{page.hide();}
+            else{page.show(self.bounds);}
+        }
         self.arrange();
         let mut data=url::form_urlencoded::Serializer::new(String::new());
         data.append_pair("home",if home{"1"}else{"0"});
