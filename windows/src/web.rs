@@ -118,6 +118,36 @@ impl Page {
         }));
         controller.add_AcceleratorKeyPressed(&key, &mut token)?;
         if id != 0 && extension.is_none() {
+            // Native right-click menu item: "Düzenle (Beta)" (local visual editor)
+            if let (Ok(web11), Ok(env9)) = (core.cast::<ICoreWebView2_11>(), env.cast::<ICoreWebView2Environment9>()) {
+                let menu_env = env9.clone();
+                let ctx_handler = ContextMenuRequestedEventHandler::create(Box::new(move |_, args| {
+                    if let Some(args) = args {
+                        if let Ok(items) = args.MenuItems() {
+                            if let Ok(sep) = menu_env.CreateContextMenuItem(PCWSTR::null(), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR) {
+                                let mut cnt = 0;
+                                if items.Count(&mut cnt).is_ok() {
+                                    let _ = items.InsertValueAtIndex(cnt, &sep);
+                                }
+                            }
+                            if let Ok(edit_item) = menu_env.CreateContextMenuItem(windows::core::w!("Düzenle (Beta)"), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND) {
+                                let mut sel_tok = 0;
+                                let sel_handler = CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
+                                    post(hwnd, Event::Command("editor-open".to_owned()));
+                                    Ok(())
+                                }));
+                                let _ = edit_item.add_CustomItemSelected(&sel_handler, &mut sel_tok);
+                                let mut cnt = 0;
+                                if items.Count(&mut cnt).is_ok() {
+                                    let _ = items.InsertValueAtIndex(cnt, &edit_item);
+                                }
+                            }
+                        }
+                    }
+                    Ok(())
+                }));
+                let _ = web11.add_ContextMenuRequested(&ctx_handler, &mut token);
+            }
             // Without a decision here Chromium keeps its own prompt answers in the profile
             let permission = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
                 if let Some(args) = args {
@@ -191,8 +221,11 @@ impl Page {
                     let mut source = PWSTR::null();
                     sender.Source(&mut source)?;
                     let source = take_pwstr(source);
-                    if content_options.lazy_images.get() && (source.starts_with("https://") || source.starts_with("http://")) {
-                        execute(&sender, include_str!("lazy-images.js"));
+                    if source.starts_with("https://") || source.starts_with("http://") {
+                        execute(&sender, crate::visual_editor::AUTO_RESTORE_SCRIPT);
+                        if content_options.lazy_images.get() {
+                            execute(&sender, include_str!("lazy-images.js"));
+                        }
                     }
                     let script = if source.starts_with("https://chromewebstore.google.com/") {
                         Some(include_str!("store-page.js").replace("__BROWSER_NAME__", crate::BRAND))
@@ -469,6 +502,17 @@ pub fn process_ids(env: &ICoreWebView2Environment) -> Result<Vec<u32>> {
     }
 }
 
+
+pub unsafe fn eval_editor(core: &ICoreWebView2, hwnd: HWND, script: &str) {
+    let script: Vec<_> = script.encode_utf16().chain(Some(0)).collect();
+    let done = ExecuteScriptCompletedHandler::create(Box::new(move |hr, raw| {
+        if hr.is_ok() && !raw.is_empty() && raw != "null" {
+            post(hwnd, Event::EditorResult(raw));
+        }
+        Ok(())
+    }));
+    let _ = core.ExecuteScript(PCWSTR(script.as_ptr()), Some(&done));
+}
 
 unsafe fn execute(core: &ICoreWebView2, script: &str) {
     let script: Vec<_> = script.encode_utf16().chain(Some(0)).collect();

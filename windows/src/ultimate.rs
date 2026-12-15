@@ -396,7 +396,7 @@ impl Browser {
  }}
  "setup"=>{let (shortcut,default_browser)=arg.split_once(' ').unwrap_or_default();if (shortcut=="1"||default_browser=="1")&&self.tools.setup.is_none(){self.tools.setup=Some(crate::setup::apply(shortcut=="1",default_browser=="1"));SetTimer(Some(self.ui.hwnd),42,150,None);}}
  "setuppoll"=>{if let Some(message)=self.tools.setup.as_ref().and_then(|rx|rx.try_recv().ok()){self.tools.setup=None;let _=KillTimer(Some(self.ui.hwnd),42);self.ui.send(&format!("notice:{message}"));}}
- "tabgo"=>{if let Some((tab,query))=arg.split_once(' '){if tab.parse::<u32>().ok()==Some(self.tabs[self.active].id){if let Ok(url)=destination(query){self.go(url);}}}}
+ "tabgo"=>{if let Some((tab,query))=arg.split_once(' '){if tab.parse::<u32>().ok()==Some(self.tabs[self.active].id){let q=query.trim();if q.eq_ignore_ascii_case("negative://settings")||q.eq_ignore_ascii_case("negative://ayarlar"){let t=&mut self.tabs[self.active];if let Some(p)=t.page.take(){p.hide();}t.url="negative://settings".to_owned();t.title="Ayarlar".to_owned();}else if let Ok(url)=destination(query){self.go(url);}}}}
  "extprepare"=>{
      self.tools.local_candidate=None;
      let mut folder=PathBuf::from(arg.trim().trim_matches('"'));

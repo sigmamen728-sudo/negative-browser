@@ -23,18 +23,23 @@ body.light {color-scheme:light;--chrome:#f4eef4;--toolbar:#fcf7fb;--canvas:#fffa
 :root[data-edition] nav,:root[data-edition] #bookmarks {background:var(--toolbar);border-color:var(--border)}
 nav{gap:9px;padding-inline:14px}
 nav form{background:var(--entry);border-color:var(--border)}
-nav>button{flex:none}
+nav>button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;color:var(--ink)}
+nav>button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+nav>button:hover svg{opacity:1}
+#add{border-radius:10px;color:var(--ink)}
+#add svg{width:16px;height:16px;display:block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;transition:transform .22s cubic-bezier(.22,1.4,.36,1)}
+#add:hover{background:color-mix(in srgb,var(--accent) 20%,var(--entry))!important;color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 32%,transparent)}
+#add:hover svg{transform:scale(1.1)}
 #pinnedExtensions{display:flex;align-items:center;gap:3px;max-width:30vw;overflow:auto;scrollbar-width:none}
 #pinnedExtensions:empty{display:none}
 #pinnedExtensions button{flex:none;width:29px;height:30px;font-size:10px;font-weight:700;color:var(--ink);background:var(--entry)}
 #pinnedExtensions button img{width:19px;height:19px;object-fit:contain;vertical-align:middle}
 #pinnedExtensions button:hover{background:color-mix(in srgb,var(--accent) 22%,var(--entry))}
 nav>button:hover,.light #rail button:hover{background:color-mix(in srgb,var(--accent) 18%,var(--entry))}
-nav #ramButton{width:auto;min-width:79px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:var(--entry);border:1px solid var(--border);border-radius:18px;font-size:11px;white-space:nowrap}
+nav #ramButton{width:auto;min-width:79px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 11px;background:var(--entry);border:1px solid var(--border);border-radius:18px;font-size:11.5px;color:var(--ink);white-space:nowrap}
 #ramButton[hidden],#bookmarks[hidden],#stats[hidden]{display:none}
-#ramButton span{font:13px "Segoe MDL2 Assets",sans-serif;color:#61dac1}
+#ramButton svg{width:15px;height:15px;color:var(--ink);opacity:.82}
 .private-label{font-size:11px;color:var(--accent);border:1px solid var(--border);border-radius:12px;padding:4px 8px;white-space:nowrap}
-#statisticsButton i{width:3px;height:13px;display:inline-block;background:var(--accent);border-radius:1px;box-shadow:-5px 4px 0 -1px var(--accent),5px -3px 0 -1px var(--accent);vertical-align:middle}
 #desk .stat-site{color:var(--accent);font-size:1.13rem;font-weight:700;margin:0 0 15px;overflow-wrap:anywhere}
 .stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:10px;margin-bottom:20px}
 .stat-cell,.recent-load{background:var(--entry);border:1px solid var(--border);border-radius:10px;padding:10px 13px;color:var(--ink)}
@@ -146,10 +151,11 @@ header{user-select:none;-webkit-user-select:none}
 #winControls .wc-max{background:#86BC46!important}
 #winControls .wc-max svg{stroke:#2E5210}
 
-/* Hide home page / nav behind transparent Settings overlay */
-body.center-open main,
-body.center-open nav,
-body.center-open #bookmarks{visibility:hidden!important;pointer-events:none!important}
+/* Settings Tab viewport (keeps tab bar, URL bar, and bookmarks bar visible like a real browser tab) */
+#center{top:130px!important}
+body.no-bookmarks #center{top:96px!important}
+body.focus #center{top:44px!important}
+body.center-open main{display:none!important}
 
 /* Universal Corner Roundness across all themes and styles */
 body{--glass-op:12%;--glass-head:8%;--glass-bar:14%;--glass-card:18%;--glass-bdr:14%;--glass-rad:14px;--glass-tint:var(--canvas);--glass-glow:6%}
@@ -281,6 +287,24 @@ nav form,.hero .search{border-radius:calc(var(--glass-rad) * 0.85)!important}
 .pw-meta strong{font-size:13px;color:var(--ink)}
 .pw-meta small{margin:0;color:var(--muted);font-size:11.5px}
 .pw-actions{display:flex;gap:6px;flex-wrap:wrap}
+/* WebGL Liquid Glass Stage & Live Preview Lab */
+#lg-webgl-stage{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;display:none}
+body.lg-webgl-on header,
+body.lg-webgl-on nav,
+body.lg-webgl-on #bookmarks,
+body.lg-webgl-on main{position:relative;z-index:1}
+body.lg-webgl-on .tab.active,
+body.lg-webgl-on nav form.addr,
+body.lg-webgl-on #ramButton,
+body.lg-webgl-on .hero .search,
+body.lg-webgl-on .links button,
+body.lg-webgl-on .toolshelf button,
+body.lg-webgl-on #stats div,
+body.lg-webgl-on #rail button.on{background:color-mix(in srgb,var(--glass-tint) calc(var(--glass-op) * 0.45),transparent)!important;border-color:color-mix(in srgb,var(--ink) calc(var(--glass-bdr) * 0.65),transparent)!important;box-shadow:none!important}
+.lg-preview-wrap{width:100%;margin-top:4px}
+#lg-preview-box{position:relative;width:100%;height:176px;border-radius:var(--glass-rad,14px);overflow:hidden;border:1px solid var(--border);cursor:grab;touch-action:none;user-select:none}
+#lg-preview-box:active{cursor:grabbing}
+#lg-preview-box canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 </style>
 
 

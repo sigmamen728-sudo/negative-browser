@@ -125,7 +125,7 @@ impl ExtensionPopup {
         let scale = GetDpiForWindow(owner) as i32;
         let (width,height)=match self.kind {
             Kind::Extensions=>(350,360),
-            Kind::BrowserMenu=>(302,650),
+            Kind::BrowserMenu=>(286,440),
             Kind::Statistics=>(350,415),
             Kind::TabMenu { .. }=>(250,232),
         };

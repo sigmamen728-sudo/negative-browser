@@ -10,6 +10,9 @@ mod setup;
 mod site_host;
 mod jump_list;
 mod import_data;
+mod liquid_glass;
+mod visual_editor;
+mod crab_intro;
 const BRAND: &str = if cfg!(feature = "babaogul") {"babaogul"} else {"NEGATIVE"};
 const WINDOW_TITLE: windows::core::PCWSTR = if cfg!(feature = "babaogul") {w!("babaogul")} else {w!("NEGATIVE")};
 mod ultimate;
@@ -82,6 +85,9 @@ enum Event {
     ShellFailure(bool,String),
     ShellEnvironment(ICoreWebView2Environment),
     ToolResult(String),
+    EditorResult(String),
+    WpSearchResult(String),
+    WpPluginInstalled(String, String, String),
     MediaChecked(u32,bool),
     Environment(Result<ICoreWebView2Environment>),
     Page(u32, Result<Page>),
@@ -698,7 +704,7 @@ impl Browser {
             }
             _ => {
                 let tab = &mut self.tabs[self.active];
-                if matches!(action, Action::Reload) && (tab.failed || tab.page.is_none()) {
+                if matches!(action, Action::Reload) && (tab.failed || tab.page.is_none()) && !tab.url.starts_with("negative://") {
                     if let Ok(url) = Url::parse(&tab.url) {
                         self.go(url);
                     }
@@ -767,13 +773,44 @@ impl Browser {
             }
             Event::ExtensionPopup(controller)=>self.ui.extension_popup.attach(controller),
             Event::ToolResult(msg)=>self.publish_tool_result(&msg),
-            Event::Chrome(c)=>{self.ui.shell=Some(c);self.ui.layout();self.ui.last.clear();self.setup_sampler();self.publish_memory();}
+            Event::EditorResult(raw)=>self.ui.send(&format!("editor-state:{raw}")),
+            Event::WpSearchResult(raw)=>self.ui.send(&format!("wp-search-res:{raw}")),
+            Event::WpPluginInstalled(name,css,js)=>{
+                if let Some(p)=&self.tabs[self.active].page{
+                    let payload=visual_editor::build_inject_payload(&css,&js);
+                    let script=format!("(()=>{{try{{return window.__negEd?JSON.stringify(window.__negEd.exec('inject-plugin',{payload})):null;}}catch{{return null;}}}})()");
+                    web::eval_editor(&p.core,self.ui.hwnd,&script);
+                }
+                self.ui.send(&format!("notice:{name} WordPress eklentisi bu sayfaya (yerel) eklendi."));
+            }
+            Event::Chrome(c)=>{self.ui.shell=Some(c);self.ui.capture_shell_hwnd();self.ui.layout();self.ui.last.clear();self.setup_sampler();self.publish_memory();}
             Event::MediaChecked(id,safe)=>{if let Some((i,t))=self.tabs.iter_mut().enumerate().find(|(_,t)|t.id==id){if t.sleep!=Sleep::Pending||!safe||t.downloads.iter().any(download_in_progress)||self.tools.split==Some(id)||i==self.active||t.keep||t.navigation.is_some()||is_excluded(&self.excluded,&t.url)||!t.page.as_ref().is_some_and(|p|p.suspend(self.ui.hwnd,id)){t.sleep=Sleep::Awake;}}}
             Event::Command(cmd)=>{let (op,arg)=cmd.split_once(' ').unwrap_or((&cmd,""));let mut ids=arg.split_whitespace().filter_map(|v|v.parse::<u32>().ok());let ix=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id));
             if self.extra(op,arg){self.refresh();return;}
             match op{
             "ready"=>{self.ui.last.clear();self.publish_memory();},"go"=>if let Ok(url)=destination(arg){self.go(url)},
             "new"=>self.new_tab(None),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
+            "settings-tab"=>{
+                if self.ui.editor {
+                    self.ui.editor=false;
+                    self.ui.send("editor-closed");
+                    self.resize();
+                }
+                let section=arg.trim();
+                let target_url=if section.is_empty(){"negative://settings".to_owned()}else{format!("negative://settings#{section}")};
+                let target_title=if section.is_empty(){"Ayarlar".to_owned()}else{section.to_owned()};
+                if let Some(pos)=self.tabs.iter().position(|t|t.url.starts_with("negative://settings")){
+                    self.tabs[pos].url=target_url;
+                    self.tabs[pos].title=target_title;
+                    self.select(pos,true);
+                }else{
+                    self.new_tab(None);
+                    let idx=self.active;
+                    self.tabs[idx].url=target_url;
+                    self.tabs[idx].title=target_title;
+                }
+                self.overlay=false;
+            },
             "fullscreen"=>self.fullscreen(),
             "sleepnow"=>self.sleep_background(std::time::Duration::ZERO, true),
             "bookmarks"=>{self.ui.bookmarks=arg=="1";self.resize();},
@@ -829,6 +866,54 @@ impl Browser {
             }
             "delay"=>if let Ok(n @ (0|30|60|180|300|600))=arg.parse(){self.delay=n;},
             "overlay"=>{self.overlay=true;},"dismiss"=>{self.overlay=false;if let Some(p)=&self.tabs[self.active].page{p.show(self.bounds);}},
+            "editor-open"=>{
+                if self.tabs[self.active].page.is_some(){
+                    self.overlay=false;
+                    self.ui.editor=true;
+                    self.resize();
+                    if let Some(p)=&self.tabs[self.active].page{
+                        p.show(self.bounds);
+                        web::eval_editor(&p.core,self.ui.hwnd,crate::visual_editor::PAGE_EDITOR_SCRIPT);
+                        web::eval_editor(&p.core,self.ui.hwnd,"window.__negEd?JSON.stringify(window.__negEd.forceState()):null");
+                    }
+                    self.ui.send("editor-opened");
+                }
+            },
+            "editor-close"=>{
+                if self.ui.editor{
+                    self.ui.editor=false;
+                    if let Some(p)=&self.tabs[self.active].page{
+                        web::eval_editor(&p.core,self.ui.hwnd,"window.__negEd&&window.__negEd.disable();null");
+                    }
+                    self.resize();
+                    self.ui.send("editor-closed");
+                }
+            },
+            "editor-poll"=>{
+                if self.ui.editor{
+                    if let Some(p)=&self.tabs[self.active].page{
+                        web::eval_editor(&p.core,self.ui.hwnd,"window.__negEd?JSON.stringify(window.__negEd.poll()):null");
+                    }
+                }
+            },
+            "editor-eval"=>{
+                if self.ui.editor{
+                    if let Some(p)=&self.tabs[self.active].page{
+                        let script=format!("(()=>{{try{{const m={arg};return window.__negEd?JSON.stringify(window.__negEd.exec(m.cmd,m.arg)):null;}}catch{{return null;}}}})()");
+                        web::eval_editor(&p.core,self.ui.hwnd,&script);
+                    }
+                }
+            },
+            "wp-search"=>{
+                visual_editor::spawn_wp_search(self.ui.hwnd,arg.trim().to_owned());
+            },
+            "wp-install"=>{
+                if let Some((slug,rest))=arg.split_once('\t'){
+                    if let Some((name,url))=rest.split_once('\t'){
+                        visual_editor::spawn_wp_install(self.ui.hwnd,self.profile.clone(),slug.to_owned(),name.to_owned(),url.to_owned());
+                    }
+                }
+            },
             "restore"=>if let Some(url)=self.closed.pop(){self.new_tab(None);if let Ok(u)=destination(&url){self.go(u)}},
             _=>if let Some(i)=ix{match op{
             "move"=>if let Some(j)=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id)){let current=self.tabs[self.active].id;let t=self.tabs.remove(i);self.tabs.insert(j,t);self.active=self.tabs.iter().position(|t|t.id==current).unwrap();},
@@ -1050,6 +1135,11 @@ impl Browser {
 
     unsafe fn refresh(&mut self) {
         let home=self.tabs[self.active].page.is_none();
+        if home && self.ui.editor {
+            self.ui.editor=false;
+            self.ui.send("editor-closed");
+            self.resize();
+        }
         let full=home||self.overlay;
         if full!=self.ui.full{self.ui.full=full;self.resize();}
         if let Some(page)=&self.tabs[self.active].page{if self.overlay{page.hide();}}
