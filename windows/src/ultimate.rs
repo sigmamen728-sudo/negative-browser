@@ -40,7 +40,7 @@ impl Browser {
  let mut left=self.bounds;let active=self.tabs[self.active].id;
  let right=self.tools.split.and_then(|id|self.tabs.iter().find(|t|t.id==id&&id!=active)).and_then(|t|t.page.as_ref());
  if let Some(page)=right{if self.overlay||self.ui.chromeless{page.hide()}else{let mut rect=left;left.right=(left.left+left.right)/2;rect.left=left.right+2;page.show(rect);}}
- if let Some(page)=self.tabs[self.active].page.as_ref(){if self.overlay{page.hide()}else{page.bounds(left)}}
+ if let Some(page)=self.tabs[self.active].page.as_ref(){if self.overlay{page.hide()}else{page.show(left)}}
  }
  pub unsafe fn extra(&mut self,op:&str,arg:&str)->bool{
  let id=arg.parse::<u32>().ok();let idx=id.and_then(|id|self.tabs.iter().position(|t|t.id==id)).unwrap_or(self.active);
