@@ -738,7 +738,7 @@ function renderHomeLinks(){
 let overflowMarks=[];
 function closeBookmarksOverflow(){
     const menu=$('#bookmarksOverflow');
-    if(menu&&!menu.hidden){menu.hidden=true;if(center.hidden)send('dismiss');}
+    if(menu)menu.hidden=true;
 }
 function updateBookmarksOverflow(){
     const holder=$('#bookmarkItems'),moreBtn=$('#bookmarksMore');
@@ -773,25 +773,29 @@ function updateBookmarksOverflow(){
         moreBtn.title=tr('Diğer yer işaretleri','More bookmarks')+' ('+overflowMarks.length+')';
     }
 }
+function publishBookmarksMenu(){
+    menuActions=[];
+    const entries=overflowMarks.map(item=>{
+        const index=menuActions.push(()=>send('go '+item.url))-1;
+        return {
+            title:item.title||host(item.url)||item.url,
+            index,
+            shortcut:'',
+            icon:faviconFor(item.url,item.icon)
+        };
+    });
+    send('menu-state '+JSON.stringify({
+        title:tr('Diğer yer işaretleri','More bookmarks')+' ('+entries.length+')',
+        entries,
+        language:cfg.language,
+        light:cfg.light,
+        themePalette:activeThemePalette(),
+        uiStyle:cfg.uiStyle
+    }));
+}
 $('#bookmarksMore').onclick=e=>{
     e.stopPropagation();
-    const menu=$('#bookmarksOverflow');
-    if(!menu)return;
-    if(!menu.hidden){closeBookmarksOverflow();return;}
-    menu.replaceChildren();
-    for(const item of overflowMarks){
-        const b=btn('',()=>{closeBookmarksOverflow();send('go '+item.url);},menu);
-        const img=makeFavImg(item.url,item.icon);
-        if(img)b.append(img);
-        b.append(el('span',item.title||host(item.url)));
-        b.title=item.title+' — '+item.url;
-        b.oncontextmenu=ev=>{
-            ev.preventDefault();
-            if(confirm(tr('Kısayol kaldırılsın mı?'))){closeBookmarksOverflow();removeMark(item.url);}
-        };
-    }
-    menu.hidden=false;
-    send('overlay');
+    send('bookmarks-more-open');
 };
 document.addEventListener('pointerdown',e=>{
     const menu=$('#bookmarksOverflow');
@@ -1353,7 +1357,7 @@ $('.deskbar button').onclick=exit;
 let dock=el('section','','toolshelf');$('main').append(dock);for(const [symbol,n] of [['⚙',names[9]],['★',names[7]],['◷',names[12]],['↧',names[3]]]){let b=btn('',()=>show(n),dock);b.append(el('i',symbol),el('span',localLabel(n),'dock-label'),el('small','↗'))}let clock=el('time');$('.hero').append(clock);function time(){clock.textContent=new Intl.DateTimeFormat(cfg.language,{hour:'2-digit',minute:'2-digit'}).format(new Date())}time();setInterval(()=>{if(!document.hidden&&!$('main').hidden)time()},60000);
 let gesture;document.addEventListener('pointerdown',e=>{if(e.altKey)gesture=[e.clientX,e.clientY]});document.addEventListener('pointerup',e=>{if(gesture){let dx=e.clientX-gesture[0];if(Math.abs(dx)>60)send(dx>0?'forward':'back');gesture=null}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!center.hidden)exit();if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key===','){e.preventDefault();show(names[9]);return}if(e.ctrlKey&&!e.altKey&&e.shiftKey&&e.key.toLowerCase()==='e'){e.preventDefault();send(document.body.classList.contains('editor-open')?'editor-close':'editor-open');return}if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();send('find-page')}if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();show(names[1])}if(e.altKey&&cfg.keys[e.key.toLowerCase()]){e.preventDefault();actions[cfg.keys[e.key.toLowerCase()]]?.()}});
-chrome.webview.addEventListener('message',({data})=>{if(data.startsWith('update-available:')){window.NegativeUpdater?.onAvailable(data.slice(17));return}if(data.startsWith('update-status:')){window.NegativeUpdater?.onStatus(data.slice(14));return}if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
+chrome.webview.addEventListener('message',({data})=>{if(data.startsWith('download-live:')){window.NegativeDownloads?.onUpdate(data.slice(14));return}if(data.startsWith('update-available:')){window.NegativeUpdater?.onAvailable(data.slice(17));return}if(data.startsWith('update-status:')){window.NegativeUpdater?.onStatus(data.slice(14));return}if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
 if(data.startsWith('import-browsers:')){
     try{detectedBrowsers=JSON.parse(data.slice(16));}catch{detectedBrowsers=[];}
     if(!center.hidden&&view===names[9])render();
@@ -1415,6 +1419,7 @@ if(data.startsWith('host-folder:')){hostingPath=data.slice(12);const folder=$('#
 if(data==='stats-sync'){publishStatistics();return}
 if(data.startsWith('tab-menu-sync:')){publishTabMenu(data.slice(14));return}
 if(data==='menu-sync'){publishBrowserMenu();return}
+if(data==='bookmarks-more-sync'){publishBookmarksMenu();return}
 if(data.startsWith('menu-select:')){menuActions[Number(data.slice(12))]?.();return}
 if(data.startsWith('memory:')){updateRam(data);return}if(data==='tab-search'){show(names[0]);return}if(data==='show-history'){show(names[12]);return}if(data==='show-downloads'){show(names[3]);return}if(data==='palette'){show(names[1]);return}if(data.startsWith('userkey:')){actions[cfg.keys[data.slice(8)]]?.();return}if(handleExtensionMessage(data))return;if(data.startsWith('notice:')){toast(I18n.message(cfg.language,data.slice(7)));return}if(data.startsWith('prefs:')){if(ready)return;try{Object.assign(cfg,JSON.parse(data.slice(6)))}catch{}previous=cfg.previous.slice();ready=true;cfg.language=I18n.valid(cfg.language);if(cfg.privateWindow){const privateLabel=el('span',tr('Gizli pencere'),'private-label');$('header').prepend(privateLabel);}if(BRAND==='NEGATIVE'&&cfg.theme==='#bbaaff')cfg.theme=ACCENT;send("bindings "+Object.keys(cfg.keys).join(""));apply();paintTabGroups();scheduleExtensions();if(!cfg.onboarded&&current()&&!current()[3])startFirstRun();showLaunchIntro();if(!cfg.privateWindow&&cfg.keepSession&&!cfg.start){
     const fallback=Array.isArray(previous)?previous.filter(isSessionAddress).at(-1):'';
@@ -1443,7 +1448,7 @@ if(ready&&!cfg.onboarded&&a&&!a[3]&&p.get('home')==='1'&&!$('#welcome')?.open)st
 if(!center.hidden&&view===names[15])paintTaskRows();
 for(const id of timingCache.keys())if(!rows.some(t=>t[0]===id))timingCache.delete(id);
 let storeButton=$('#storebutton');if(!storeButton){storeButton=btn(BRAND+' · '+tr('Eklentiyi ekle'),()=>send('storefetch '+current()[3]),$('nav'));storeButton.id='storebutton';pinnedBar.before(storeButton);storeButton.style.width='auto';storeButton.style.fontSize='13px'}storeButton.hidden=!a?.[3]?.startsWith('https://chromewebstore.google.com/detail/');const zoomKey=p.get('home')==='0'&&a&&a[0]+'|'+host(a[3]);if(zoomKey&&zoomKey!==lastZoom){lastZoom=zoomKey;if(host(a[3]))send('zoom '+(cfg.sites[host(a[3])]||1));}if(!center.hidden&&view===names[4]&&$('#livePerf'))$('#livePerf').textContent=perf;return}
-if(data.startsWith('transfers:')&&view===names[3]&&!center.hidden){body.replaceChildren();let ds=new URLSearchParams(data.slice(10)).getAll('d');if(!ds.length)line(tr('Bu oturumda indirme yok.'));for(let r of ds){let [id,st,b,total,resume,file]=r.split('\t');let d=line(file.split(/[\\/]/).pop()+' · '+(+b<1024?b+' B':Math.round(b/1024)+' KiB')+(+total>0?' / '+Math.round(total/1024)+' KiB':''));if(st==='0'){btn(tr('Duraklat'),()=>send('pause '+id),d);btn(tr('İptal'),()=>send('cancel '+id),d)}if(resume==='true')btn(tr('Sürdür'),()=>send('resume '+id),d)}return}
+if(data.startsWith('transfers:')&&view===names[3]&&!center.hidden){body.replaceChildren();let ds=new URLSearchParams(data.slice(10)).getAll('d');if(!ds.length)line(tr('Bu oturumda indirme yok.'));for(let r of ds){let [id,st,b,total,resume,file]=r.split('\t');const stateTag=st==='2'?' · ✓ '+tr('Tamamlandı','Completed'):st==='1'?' · '+tr('İptal edildi','Cancelled'):' · '+tr('İndiriliyor…','Downloading…');let d=line(file.split(/[\\/]/).pop()+' · '+(+b<1024?b+' B':Math.round(b/1024)+' KiB')+(+total>0?' / '+Math.round(total/1024)+' KiB':'')+stateTag);if(st==='0'){btn(tr('Duraklat'),()=>send('pause '+id),d);btn(tr('İptal'),()=>send('cancel '+id),d)}if(st==='2'){btn(tr('Aç','Open'),()=>send('dl-open '+id),d);btn(tr('Klasörde göster','Show in folder'),()=>send('dl-reveal '+id),d)}if(resume==='true')btn(tr('Sürdür'),()=>send('resume '+id),d)}return}
 if(!data.startsWith('result:'))return;let [,type,id,raw]=data.match(/^result:([^:]+):(\d+):([\s\S]*)$/)||[];try{let r=JSON.parse(raw);if(type?.startsWith('navtiming-')){
     const epoch=type.slice(10),tab=rows.find(t=>t[0]===id);
     if(tab?.[6]===epoch){

@@ -15,6 +15,7 @@ mod liquid_glass;
 mod visual_editor;
 mod crab_intro;
 mod updater;
+mod downloads_ui;
 const BRAND: &str = if cfg!(feature = "babaogul") {"babaogul"} else {"NEGATIVE"};
 const WINDOW_TITLE: windows::core::PCWSTR = if cfg!(feature = "babaogul") {w!("babaogul")} else {w!("NEGATIVE")};
 mod ultimate;
@@ -105,6 +106,9 @@ enum Event {
     Popup(u32, Popup),
     PopupClose(u32),
     Download(u32, ICoreWebView2DownloadOperation),
+    DownloadPrompt(u32, String, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral),
+    DownloadChosen(u64, Option<String>),
+    DownloadUpdated(usize),
     StoreClick(u32, String, bool),
     Suspended(u32, bool),
     Failed(u32),
@@ -252,6 +256,8 @@ struct Browser {
     https_only: bool,
     safe_browsing: bool,
     permission_prompt: Option<(u32, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PermissionRequestedEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral)>,
+    pending_downloads: Vec<(u64, u32, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral)>,
+    next_dl_seq: u64,
     tools:ultimate::Tools,
     background: Option<background::Worker>,
     background_enabled: bool,
@@ -277,7 +283,7 @@ impl Browser {
             tools:Default::default(), background:None, background_enabled:false,
             recent_loads:std::collections::VecDeque::with_capacity(12),load_failures:0,row_buffer:String::new(),
             tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, password_autosave:!private_session(),
-            saver: Saver::Balanced, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None,
+            saver: Saver::Balanced, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
         };
         if cfg!(feature="clean-release") {
             browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile).is_ok();
@@ -1103,11 +1109,33 @@ impl Browser {
                 }
             }
             Event::Download(id, operation) => {
-                self.tools.history.push(operation.clone());
-                if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == id) {
-                    tab.downloads.retain(download_in_progress);
-                    tab.downloads.push(operation);
+                self.register_download(id, operation);
+            }
+            Event::DownloadPrompt(id, default_path, args, deferral) => {
+                self.next_dl_seq += 1;
+                let seq = self.next_dl_seq;
+                self.pending_downloads.push((seq, id, args, deferral));
+                downloads_ui::spawn_save_dialog(self.ui.hwnd, seq, default_path);
+            }
+            Event::DownloadChosen(seq, chosen) => {
+                if let Some(pos) = self.pending_downloads.iter().position(|(s, ..)| *s == seq) {
+                    let (_, tab_id, args, deferral) = self.pending_downloads.remove(pos);
+                    if let Some(path) = chosen {
+                        let wide_p: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
+                        let _ = args.SetResultFilePath(windows::core::PCWSTR(wide_p.as_ptr()));
+                        let _ = args.SetHandled(true);
+                        if let Ok(op) = args.DownloadOperation() {
+                            self.register_download(tab_id, op);
+                        }
+                    } else {
+                        let _ = args.SetCancel(true);
+                        let _ = args.SetHandled(true);
+                    }
+                    let _ = deferral.Complete();
                 }
+            }
+            Event::DownloadUpdated(dl_idx) => {
+                self.publish_download_live(dl_idx);
             }
             Event::Suspended(id, success) => {
                 if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
@@ -1150,6 +1178,50 @@ impl Browser {
             let handler = SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(())));
             let _ = profile.SetPermissionState(kind, windows::core::PCWSTR(ultimate::wide(&origin).as_ptr()), permissions::state(choice), &handler);
         }
+    }
+
+    unsafe fn register_download(&mut self, tab_id: u32, operation: ICoreWebView2DownloadOperation) {
+        let dl_idx = self.tools.history.len();
+        let hwnd = self.ui.hwnd;
+        let mut tok1 = 0;
+        let on_bytes = webview2_com::BytesReceivedChangedEventHandler::create(Box::new(move |_, _| {
+            post(hwnd, Event::DownloadUpdated(dl_idx));
+            Ok(())
+        }));
+        let _ = operation.add_BytesReceivedChanged(&on_bytes, &mut tok1);
+        let mut tok2 = 0;
+        let on_state = webview2_com::StateChangedEventHandler::create(Box::new(move |_, _| {
+            post(hwnd, Event::DownloadUpdated(dl_idx));
+            Ok(())
+        }));
+        let _ = operation.add_StateChanged(&on_state, &mut tok2);
+        self.tools.history.push(operation.clone());
+        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == tab_id) {
+            tab.downloads.retain(download_in_progress);
+            tab.downloads.push(operation);
+        }
+        self.publish_download_live(dl_idx);
+    }
+
+    unsafe fn publish_download_live(&self, dl_idx: usize) {
+        let Some(d) = self.tools.history.get(dl_idx) else { return };
+        let mut raw_path = windows::core::PWSTR::null();
+        let (mut bytes, mut total) = (0i64, 0i64);
+        let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
+        let _ = d.BytesReceived(&mut bytes);
+        let _ = d.TotalBytesToReceive(&mut total);
+        let _ = d.State(&mut state);
+        let _ = d.ResultFilePath(&mut raw_path);
+        let path_str = webview2_com::take_pwstr(raw_path);
+        let json = format!(
+            "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"path\":{}}}",
+            dl_idx,
+            state.0,
+            bytes.max(0),
+            total.max(0),
+            downloads_ui::json_escape(&path_str)
+        );
+        self.ui.send(&format!("download-live:{json}"));
     }
 
     fn memory_pressure(&self) -> bool {

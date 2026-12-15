@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1"><img src="https://img.shields.io/badge/release-v1%20(1.0.0)-ff5f7e?style=flat-square" alt="Release v1" /></a>
+  <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.0.1"><img src="https://img.shields.io/badge/release-v1%20Bug%20Fixes%20(1.0.1)-ff5f7e?style=flat-square" alt="Release v1.0.1" /></a>
   <img src="https://img.shields.io/badge/language-Rust-f95d2b?style=flat-square" alt="Rust" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-3b82f6?style=flat-square" alt="Platforms" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
@@ -42,16 +42,16 @@ All official releases are packaged completely **clean** — zero preloaded perso
 
 ## Download & Installation
 
-Download the latest clean **v1** release from the [**GitHub Releases page**](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1):
+Download the latest clean **v1 Bug Fixes (`v1.0.1`)** release from the [**GitHub Releases page**](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.0.1):
 
 | Platform | File | Size |
 |---|---|---|
-| **Windows (x64 Installer)** | `NEGATIVE-v1-Setup.exe` | `2.96 MB` |
+| **Windows (x64 Installer)** | `NEGATIVE-v1-BugFixes-Setup.exe` | `2.97 MB` |
 | **macOS (Apple Silicon `arm64`)** | `NEGATIVE-v1-macOS-aarch64.dmg` | `802 KB` |
-| **Full Open-Source Archive** | `NEGATIVE-v1-source.zip` | `568 KB` |
+| **Full Open-Source Archive** | `NEGATIVE-v1-BugFixes-source.zip` | `576 KB` |
 
 ### Windows
-1. Download and run **`NEGATIVE-v1-Setup.exe`**.
+1. Download and run **`NEGATIVE-v1-BugFixes-Setup.exe`**.
 2. If you already have an older version of NEGATIVE installed, the installer automatically closes it, removes the old binaries, and preserves all of your existing bookmarks, passwords, extensions, and settings.
 3. Fresh installs start completely clean with zero personal data.
 
@@ -75,7 +75,7 @@ Because NEGATIVE is a free, independent open-source project without paid commerc
 ### How to Open NEGATIVE Safely
 
 #### On Windows (SmartScreen)
-1. Double-click `NEGATIVE-v1-Setup.exe`.
+1. Double-click `NEGATIVE-v1-BugFixes-Setup.exe`.
 2. When the blue **"Windows protected your PC"** dialog appears, click **"More info"**.
 3. Click **"Run anyway"** to start the installer.
 
@@ -98,14 +98,14 @@ You never have to take our word for it — you can independently verify everythi
 4. **Verify File Integrity (SHA-256 Checksums):**
 
 ```text
-4958DE0380D0F07C0FC480D7D71B6BC4DEE0576EA07FA32C67BCAC67AC241379  NEGATIVE-v1-Setup.exe
+C052D759D47EC3D2CF3F9A7595433920FE6F427F363B1AD8B4F98B21284CFAFA  NEGATIVE-v1-BugFixes-Setup.exe
 F95AD8DDD41968752F071EC5C278A050C4AB0215EB0A7F1BC62F7F029C6F7A51  NEGATIVE-v1-macOS-aarch64.dmg
 ```
-*(The `NEGATIVE-v1-source.zip` SHA-256 checksum is published directly in the [v1 Release Notes](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1).)*
+*(The `NEGATIVE-v1-BugFixes-source.zip` SHA-256 checksum is published directly in the [v1 Bug Fixes Release Notes](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.0.1).)*
 
 **Verify on Windows (PowerShell):**
 ```powershell
-Get-FileHash .\NEGATIVE-v1-Setup.exe -Algorithm SHA256
+Get-FileHash .\NEGATIVE-v1-BugFixes-Setup.exe -Algorithm SHA256
 ```
 
 **Verify on macOS (Terminal):**

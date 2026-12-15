@@ -311,7 +311,13 @@ impl Page {
         if let Ok(downloads) = core.cast::<ICoreWebView2_4>() {
             let download = DownloadStartingEventHandler::create(Box::new(move |_, args| {
                 if let Some(args) = args {
-                    post(hwnd, Event::Download(id, args.DownloadOperation()?));
+                    let mut raw_path = PWSTR::null();
+                    let _ = args.ResultFilePath(&mut raw_path);
+                    let default_path = take_pwstr(raw_path);
+                    match args.GetDeferral() {
+                        Ok(deferral) => post(hwnd, Event::DownloadPrompt(id, default_path, args.clone(), deferral)),
+                        Err(_) => post(hwnd, Event::Download(id, args.DownloadOperation()?)),
+                    }
                 }
                 Ok(())
             }));

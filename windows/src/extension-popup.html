@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="tr">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:">
 <style>
 *{box-sizing:border-box}
 html{height:100%;background:#201d25;color-scheme:dark}
@@ -186,9 +186,20 @@ function renderBrowserMenu(menu,tabMenu=false){
             const row=button('',()=>send(tabMenu?'tab-menu-item '+menu.tabId+' '+entry.command:'menu-item '+entry.index));
             row.disabled=entry.disabled===true;
             row.className='menu-entry';
+            const leftWrap=document.createElement('span');
+            leftWrap.style.cssText='display:inline-flex;align-items:center;gap:8px;min-width:0;overflow:hidden';
+            if(entry.icon&&/^(https:\/\/|data:image\/)/.test(entry.icon)){
+                const img=new Image(16,16);
+                img.referrerPolicy='no-referrer';
+                img.style.cssText='width:16px;height:16px;border-radius:3px;flex:none;object-fit:contain';
+                img.src=entry.icon;
+                leftWrap.append(img);
+            }
             const title=document.createElement('span');
+            title.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
             title.textContent=entry.title;
-            row.append(title);
+            leftWrap.append(title);
+            row.append(leftWrap);
             if(entry.shortcut){
                 const hint=document.createElement('small');
                 hint.textContent=entry.shortcut;

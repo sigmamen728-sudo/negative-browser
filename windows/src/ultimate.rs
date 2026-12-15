@@ -58,6 +58,7 @@ impl Browser {
      }
  }
  "menu-open"=>self.ui.toggle_browser_menu(),
+ "bookmarks-more-open"=>self.ui.toggle_bookmarks_overflow(),
  "import-scan"=>{
      let list = crate::import_data::scan_browsers();
      let json = crate::import_data::browsers_to_json(&list);
@@ -532,6 +533,7 @@ impl Browser {
  "focusmode"=>{self.ui.focus=!self.ui.focus;self.resize();}
  "transfers"=>{let mut q=url::form_urlencoded::Serializer::new(String::new());for (i,d) in self.tools.history.iter().enumerate(){let mut path=PWSTR::null();let(mut bytes,mut total)=(0,0);let mut state=COREWEBVIEW2_DOWNLOAD_STATE::default();let(mut paused,mut resume)=(BOOL::default(),BOOL::default());let _=d.BytesReceived(&mut bytes);let _=d.TotalBytesToReceive(&mut total);let _=d.State(&mut state);let _=d.CanResume(&mut resume);let _=d.ResultFilePath(&mut path);let name=take_pwstr(path);let _=&mut paused;q.append_pair("d",&format!("{i}\t{}\t{bytes}\t{total}\t{}\t{}",state.0,resume.as_bool(),name));}self.ui.send(&format!("transfers:{}",q.finish()));}
  "pause"|"resume"|"cancel"=>{if let Some(d)=arg.parse::<usize>().ok().and_then(|i|self.tools.history.get(i)){let _=match op{"pause"=>d.Pause(),"resume"=>d.Resume(),_=>d.Cancel()};}}
+ "dl-reveal"|"dl-open"=>{if let Some(d)=arg.parse::<usize>().ok().and_then(|i|self.tools.history.get(i)){let mut p=PWSTR::null();let _=d.ResultFilePath(&mut p);let path=take_pwstr(p);if op=="dl-reveal"{crate::downloads_ui::reveal_in_explorer(&path);}else{crate::downloads_ui::open_file(&path);}}}
  "mediapause"|"mediaplay"=>{if let Some(p)=&self.tabs[idx].page{p.set_media_paused(op=="mediapause");}}
  "heap"|"mute"|"shot"|"preview"|"capture"|"network"|"reader"|"popout"|"inspect"|"zoom"|"print"=>{let Some(p)=&self.tabs[idx].page else{return true};let core=&p.core;
  match op{"mute"=>{if let Ok(a)=core.cast::<ICoreWebView2_8>(){let mut val=BOOL::default();if a.IsMuted(&mut val).is_ok(){let _=a.SetIsMuted(!val.as_bool());}}}
