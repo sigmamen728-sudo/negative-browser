@@ -454,3 +454,4 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
         }
     });
 }
+
