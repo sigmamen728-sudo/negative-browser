@@ -230,7 +230,7 @@ unsafe fn start(window: HWND, owner: HWND, env: &ICoreWebView2Environment, share
             }
             Ok(())
         })), &mut token)?;
-        let html: Vec<_> = include_str!("extension-popup.html").replace("__LOCALIZATION__",include_str!("localization.html")).encode_utf16().chain(Some(0)).collect();
+        let html: Vec<_> = crate::ui_assets::EXTENSION_POPUP_HTML.replace("__LOCALIZATION__",crate::ui_assets::LOCALIZATION_HTML).encode_utf16().chain(Some(0)).collect();
         core.NavigateToString(PCWSTR(html.as_ptr()))?;
         post(owner, Event::ExtensionPopup(controller));
         Ok(())

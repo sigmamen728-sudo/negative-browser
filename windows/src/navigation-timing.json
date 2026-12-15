@@ -1,4 +1,0 @@
-{
-  "expression": "(() => { const n = performance.getEntriesByType('navigation')[0]; if (!n) return null; return [n.domainLookupEnd - n.domainLookupStart, n.connectEnd - n.connectStart, n.responseStart ? n.responseStart - n.requestStart : null, n.domContentLoadedEventEnd || null, n.loadEventEnd || null, n.transferSize, n.nextHopProtocol]; })()",
-  "returnByValue": true
-}

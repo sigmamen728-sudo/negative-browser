@@ -1,0 +1,4 @@
+﻿*.iss linguist-vendored
+*.plist linguist-vendored
+*.xml linguist-vendored
+

@@ -683,7 +683,8 @@ function scheduleRender(backdropDirty=false){{
  rafId=requestAnimationFrame(renderStage);
 }}
 
-window.addEventListener('resize',()=>scheduleRender(true),{{passive:true}});
+let resizeTimer=0;
+window.addEventListener('resize',()=>{{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>scheduleRender(true),85);}},{{passive:true}});
 document.addEventListener('scroll',()=>scheduleRender(false),{{passive:true,capture:true}});
 document.addEventListener('pointermove',e=>{{
  if(!active)return;
@@ -706,9 +707,9 @@ document.addEventListener('pointerup',()=>{{if(pressEl){{pressEl=null;scheduleRe
 const mo=new MutationObserver(()=>scheduleRender(false));
 mo.observe(document.body,{{attributes:true,attributeFilter:['class','data-style','data-theme'],subtree:false}});
 const mainEl=document.querySelector('main');
-if(mainEl)mo.observe(mainEl,{{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true}});
+if(mainEl)mo.observe(mainEl,{{attributes:true,attributeFilter:['hidden'],subtree:false}});
 const tabsEl=document.querySelector('#tabs');
-if(tabsEl)mo.observe(tabsEl,{{attributes:true,attributeFilter:['class'],childList:true,subtree:true}});
+if(tabsEl)mo.observe(tabsEl,{{attributes:true,attributeFilter:['class'],childList:true,subtree:false}});
 
 /* ── Interactive Settings Material Lab (rust-glass Showcase Lab) ── */
 let previewState=null;

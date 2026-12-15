@@ -311,18 +311,18 @@ impl Browser {
              post(hwnd,Event::ToolResult(format!("result:navtiming-{epoch}:{id}:{}",if hr.is_ok(){response}else{"{}".into()})));
              Ok(())
          }));
-         let params=include_str!("navigation-timing.json");
+         let params=crate::ui_assets::NAVIGATION_TIMING_JSON;
          let _=page.core.CallDevToolsProtocolMethod(windows::core::w!("Runtime.evaluate"),PCWSTR(wide(params).as_ptr()),&cb);
      }
  }
  "menu-state"=>{
-     if self.ui.extension_popup.kind==crate::extension_popup::Kind::BrowserMenu&&arg.len()<32_768{
+     if matches!(self.ui.extension_popup.kind,crate::extension_popup::Kind::BrowserMenu|crate::extension_popup::Kind::BookmarksOverflow)&&arg.len()<131_072{
          self.ui.extension_popup.send(&format!("menu-state {arg}"));
      }
  }
  "menu-item"=>{
-     if self.ui.extension_popup.kind==crate::extension_popup::Kind::BrowserMenu
-        &&arg.parse::<usize>().is_ok_and(|index|index<100){
+     if matches!(self.ui.extension_popup.kind,crate::extension_popup::Kind::BrowserMenu|crate::extension_popup::Kind::BookmarksOverflow)
+        &&arg.parse::<usize>().is_ok_and(|index|index<500){
          self.ui.extension_popup.close();
          self.ui.send(&format!("menu-select:{arg}"));
      }
@@ -421,15 +421,11 @@ impl Browser {
  let icons=crate::extension_icons::directory(&self.profile);
  let base=self.profile.join("StorePackages");let (tx,rx)=std::sync::mpsc::channel();self.tools.store=Some(rx);self.tools.candidate=None;
  SetTimer(Some(self.ui.hwnd),41,150,None);self.ui.send("extstatus:Paket indiriliyor ve imzası doğrulanıyor…");
- std::thread::spawn(move||{let result=(||->std::result::Result<(PathBuf,String),String>{
- use std::{io::Write,os::windows::process::CommandExt,process::{Command,Stdio}};
+ std::thread::spawn(move||{
  let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
- std::fs::create_dir_all(&base).map_err(|e|e.to_string())?;let folder=base.join(format!("{id}-{stamp}"));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
- let shell=PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows dizini bulunamadı")?).join("System32/WindowsPowerShell/v1.0/powershell.exe");
- let mut p=Command::new(shell).args(["-NoLogo","-NoProfile","-NonInteractive","-Command","& ([scriptblock]::Create([Console]::In.ReadToEnd()))"]).env("NEG_STORE_ID",id).env("NEG_STORE_DIR",&folder).env("NEG_STORE_ICONS",&icons).creation_flags(0x08000000).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e|e.to_string())?;
- p.stdin.take().ok_or("Girdi açılamadı")?.write_all(include_bytes!("store.ps1")).map_err(|e|e.to_string())?;let out=p.wait_with_output().map_err(|e|e.to_string())?;
- if !out.status.success(){let _=std::fs::remove_dir_all(&folder);return Err(String::from_utf8_lossy(&out.stderr).lines().take(2).collect::<Vec<_>>().join(" "));}
- Ok((folder,String::from_utf8_lossy(&out.stdout).trim().to_string()))})();let _=tx.send(result);});}
+ let folder=base.join(format!("{id}-{stamp}"));
+ let result=crate::store_fetch::fetch_and_unpack(&id,&folder,&icons);
+ let _=tx.send(result);});}
  "storepoll"=>{let res=self.tools.store.as_ref().and_then(|rx|rx.try_recv().ok());if let Some(result)=res{let _=KillTimer(Some(self.ui.hwnd),41);self.tools.store=None;match result{Ok((path,summary))=>{self.tools.candidate=Some(path);self.ui.send(&format!("storeoffer:{summary}"));},Err(err)=>self.ui.send(&format!("extstatus:Paket alınamadı: {err}"))}}}
  "storeinstall"=>{if let Some(path)=self.tools.candidate.take(){self.ui.send("extstatus:Yükleniyor…");post(self.ui.hwnd,Event::Command(format!("extadd {}",path.display())));}}
  "extpick"=>{use windows::Win32::UI::Controls::Dialogs::*;let mut buffer=vec![0u16;32768];let filter=wide("Eklenti manifesti\\0manifest.json\\0\\0");let mut dlg=OPENFILENAMEW{lStructSize:size_of::<OPENFILENAMEW>() as u32,hwndOwner:self.ui.hwnd,lpstrFile:PWSTR(buffer.as_mut_ptr()),nMaxFile:buffer.len() as u32,lpstrFilter:PCWSTR(filter.as_ptr()),Flags:OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER,..Default::default()};if GetOpenFileNameW(&mut dlg).as_bool(){let end=buffer.iter().position(|&c|c==0).unwrap_or(buffer.len());post(self.ui.hwnd,Event::Command(format!("extprepare {}",String::from_utf16_lossy(&buffer[..end]))));}}

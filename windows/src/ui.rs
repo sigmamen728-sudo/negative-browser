@@ -143,18 +143,18 @@ pub unsafe fn start(env:&ICoreWebView2Environment,hwnd:HWND,shared:bool)->Result
  let dl = crate::downloads_ui::shell_bootstrap();
  let html_str = format!(
      "{}{}{}{}{}{}{}{}{}",
-     include_str!("shell.html"),
-     include_str!("brand.html"),
+     crate::ui_assets::SHELL_HTML,
+     crate::ui_assets::BRAND_HTML,
      lg,
      ve,
      ci,
      up,
      dl,
-     include_str!("ultimate.html"),
-     include_str!("layout.html")
+     crate::ui_assets::ULTIMATE_HTML,
+     crate::ui_assets::LAYOUT_HTML
  );
  let html:Vec<_>=html_str
-     .replace("__LOCALIZATION__",include_str!("localization.html"))
+     .replace("__LOCALIZATION__",crate::ui_assets::LOCALIZATION_HTML)
      .replace("__BROWSER_NAME__",crate::BRAND)
      .encode_utf16().chain(Some(0)).collect();
  core.NavigateToString(PCWSTR(html.as_ptr()))?;post(hwnd,Event::Chrome(ctrl));}Ok(())}));

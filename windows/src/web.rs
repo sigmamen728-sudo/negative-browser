@@ -224,20 +224,20 @@ impl Page {
                     if source.starts_with("https://") || source.starts_with("http://") {
                         execute(&sender, crate::visual_editor::AUTO_RESTORE_SCRIPT);
                         if content_options.lazy_images.get() {
-                            execute(&sender, include_str!("lazy-images.js"));
+                            execute(&sender, crate::ui_assets::LAZY_IMAGES_JS);
                         }
                     }
                     let script = if source.starts_with("https://chromewebstore.google.com/") {
-                        Some(include_str!("store-page.js").replace("__BROWSER_NAME__", crate::BRAND))
+                        Some(crate::ui_assets::STORE_PAGE_JS.replace("__BROWSER_NAME__", crate::BRAND))
                     } else if Url::parse(&source).is_ok_and(|url| {
                         url.origin().ascii_serialization() == "https://www.google.com" && url.path() == "/search"
                     }) {
                         let logo = if cfg!(feature="babaogul") {
-                            include_str!("babaogul-search-logo.base64")
+                            crate::ui_assets::BABAOGUL_SEARCH_LOGO_B64
                         } else {
-                            include_str!("negative-search-logo.base64")
+                            crate::ui_assets::NEGATIVE_SEARCH_LOGO_B64
                         };
-                        Some(include_str!("search-brand.js").replace("__BROWSER_NAME__", crate::BRAND)
+                        Some(crate::ui_assets::SEARCH_BRAND_JS.replace("__BROWSER_NAME__", crate::BRAND)
                             .replace("__SEARCH_LOGO_BASE64__", logo.trim()))
                     } else { None };
                     if let Some(script) = script {

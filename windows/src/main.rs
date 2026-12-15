@@ -16,6 +16,8 @@ mod visual_editor;
 mod crab_intro;
 mod updater;
 mod downloads_ui;
+mod store_fetch;
+mod ui_assets;
 const BRAND: &str = if cfg!(feature = "babaogul") {"babaogul"} else {"NEGATIVE"};
 const WINDOW_TITLE: windows::core::PCWSTR = if cfg!(feature = "babaogul") {w!("babaogul")} else {w!("NEGATIVE")};
 mod ultimate;
