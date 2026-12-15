@@ -43,7 +43,7 @@ impl Ui {
  let dpi=GetDpiForWindow(self.hwnd) as i32;
  // In fullscreen the page owns the whole window and the toolbar gets no space
  let top=if self.chromeless{0}else{((if self.focus{42}else if self.bookmarks{122}else{90})*dpi+48)/96};
- if let Some(c)=&self.shell{let mut chrome=rect;if !self.full && !self.editor{chrome.bottom=top;}let _=c.SetBounds(chrome);}
+ if let Some(c)=&self.shell{let mut chrome=rect;if !self.full && !self.editor{chrome.bottom=top;self.send_shell_to_bottom();}let _=c.SetBounds(chrome);}
  rect.top=top;
  if self.editor && !self.chromeless {
      self.send_shell_to_bottom();
