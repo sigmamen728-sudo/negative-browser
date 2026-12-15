@@ -3,7 +3,7 @@
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassRefraction:69,glassChroma:18,glassEdge:35,glassSpecular:40,glassFresnel:100,glassBlur:22,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -18,6 +18,9 @@ $('header').addEventListener('dblclick',e=>{
 });
 const COLOR_THEMES=[
  {id:'classic',name:'Negative Klasik',mode:'dual',descTr:'Varsayılan Negative görünümü',descEn:'Default Negative appearance',swatches:['#1b1518','#271c20',ACCENT]},
+ {id:'liquid-glass',name:'Liquid Glass',mode:'dual',descTr:'rust-glass optik kırılma, canlı yay fiziği ve kristal saydamlık',descEn:'rust-glass optical refraction, spring physics, and crystal translucency',swatches:['#0d1322','#1b2640','#7dd3fc'],
+  dark:{chrome:'#0c101b',toolbar:'#111726',canvas:'#090d16',entry:'#151d30',surface:'#141c2e',ink:'#f3f7ff',muted:'#a8b8d4',border:'#2a3854',hover:'rgba(147,197,253,.11)',tabActive:'#1c2842',accent:'#7dd3fc',accentText:'#061320',danger:'#fb7185'},
+  light:{chrome:'#eaf1fb',toolbar:'#f2f7ff',canvas:'#f8fbff',entry:'#ffffff',surface:'#f4f8ff',ink:'#0f172a',muted:'#475569',border:'#cbd8ea',hover:'rgba(15,23,42,.055)',tabActive:'#ffffff',accent:'#0284c7',accentText:'#ffffff',danger:'#dc2626'}},
  {id:'fluent',name:'Fluent',mode:'dual',descTr:'Windows 11 Fluent yumuşak görünüm',descEn:'Windows 11 Fluent soft appearance',swatches:['#202020','#2C2C2C','#60CDFF'],
   dark:{chrome:'#202020',toolbar:'#252525',canvas:'#141414',entry:'#2C2C2C',surface:'#2C2C2C',ink:'#F0F0F0',muted:'#B3B3B3',border:'#3A3A3A',hover:'rgba(255,255,255,.07)',tabActive:'#333333',accent:'#60CDFF',accentText:'#0B0B0B',danger:'#FF99A4'},
   light:{chrome:'#F3F3F3',toolbar:'#F9F9F9',canvas:'#FFFFFF',entry:'#FFFFFF',surface:'#F9F9F9',ink:'#1A1A1A',muted:'#5F5F5F',border:'#E2E2E2',hover:'rgba(0,0,0,.045)',tabActive:'#FFFFFF',accent:'#005FB8',accentText:'#FFFFFF',danger:'#C42B1C'}},
@@ -201,8 +204,8 @@ if(view===names[12]){
     }
     filter.oninput=paint;paint();return;
 }
-if(view===names[13]){line(BRAND);line(tr('Windows tarayıcısı · Chromium (Microsoft Edge WebView2)','Windows browser · Chromium (Microsoft Edge WebView2)'));return;}
-const settingsSearch=settingsFilter();btn(tr('Dil ve Windows ayarları'),()=>welcome(false));btn(tr('Piksel yengeç animasyonunu izle','Replay pixel crab intro'),()=>window.NegativeCrabIntro?.play());browserSettings();let d=line(tr('Vurgu rengi'));const dots=el('div','','accent-dots');d.append(dots);for(let color of [ACCENT,'#60CDFF','#3DD6C6','#7FAEF5','#94E2D5','#88C0D0','#A1EFE4','#8EC07C','#69d9c1','#ed9cbd']){let b=btn('●',()=>{cfg.theme=color;apply();save();render()},dots);b.style.color=color;b.title=color;b.classList.toggle('active',(cfg.theme||'').toLowerCase()===color.toLowerCase())}btn(tr('Tema rengini sıfırla','Reset theme accent'),()=>{const def=getThemeDef();const pal=def.id==='classic'?null:(def.mode==='light'||(def.mode==='dual'&&cfg.light)?(def.light||def.dark):(def.dark||def.light));cfg.theme=pal?pal.accent:ACCENT;apply();save();render()},d);btn(tr(cfg.motion?'Animasyonları kapat':'Animasyonları aç'),()=>{cfg.motion=!cfg.motion;apply();save();render()});let l=line(tr('Başlangıç adresi')),i=field(l,cfg.start,'https://…');i.onchange=()=>{cfg.start=i.value;save()};let k=line(tr('Kısayol')),sel=el('select');for(let n of Object.keys(actions))sel.add(new Option(tr(n),n));k.append(sel);let key=field(k,'',tr('Alt + harf'));key.maxLength=1;btn(tr('Ata'),()=>{if(/^[a-z]$/i.test(key.value)){cfg.keys[key.value.toLowerCase()]=sel.value;save();toast(tr('Kısayol kaydedildi'))}},k);settingsSearch.focus()}
+if(view===names[13]){line(BRAND+' '+(window.NegativeUpdater?.currentVersion||'1.0.0'));line(tr('Windows tarayıcısı · Saf Rust + Chromium (WebView2)','Windows browser · Pure Rust + Chromium (WebView2)'));btn(tr('GitHub güncellemelerini denetle','Check GitHub for updates'),()=>window.NegativeUpdater?.checkManual());btn(tr('GitHub sayfasını aç','Open GitHub repository'),()=>act('open https://github.com/sigmamen728-sudo/negative-browser'));return;}
+const settingsSearch=settingsFilter();btn(tr('Dil ve Windows ayarları'),()=>welcome(false));btn(tr('Piksel yengeç animasyonunu izle','Replay pixel crab intro'),()=>window.NegativeCrabIntro?.play());btn(tr('Güncellemeleri denetle','Check for updates'),()=>window.NegativeUpdater?.checkManual());browserSettings();let d=line(tr('Vurgu rengi'));const dots=el('div','','accent-dots');d.append(dots);for(let color of [ACCENT,'#60CDFF','#3DD6C6','#7FAEF5','#94E2D5','#88C0D0','#A1EFE4','#8EC07C','#69d9c1','#ed9cbd']){let b=btn('●',()=>{cfg.theme=color;apply();save();render()},dots);b.style.color=color;b.title=color;b.classList.toggle('active',(cfg.theme||'').toLowerCase()===color.toLowerCase())}btn(tr('Tema rengini sıfırla','Reset theme accent'),()=>{const def=getThemeDef();const pal=def.id==='classic'?null:(def.mode==='light'||(def.mode==='dual'&&cfg.light)?(def.light||def.dark):(def.dark||def.light));cfg.theme=pal?pal.accent:ACCENT;apply();save();render()},d);btn(tr(cfg.motion?'Animasyonları kapat':'Animasyonları aç'),()=>{cfg.motion=!cfg.motion;apply();save();render()});let l=line(tr('Başlangıç adresi')),i=field(l,cfg.start,'https://…');i.onchange=()=>{cfg.start=i.value;save()};let k=line(tr('Kısayol')),sel=el('select');for(let n of Object.keys(actions))sel.add(new Option(tr(n),n));k.append(sel);let key=field(k,'',tr('Alt + harf'));key.maxLength=1;btn(tr('Ata'),()=>{if(/^[a-z]$/i.test(key.value)){cfg.keys[key.value.toLowerCase()]=sel.value;save();toast(tr('Kısayol kaydedildi'))}},k);settingsSearch.focus()}
 const localLabel=name=>I18n.text(cfg.language,name);
 let lastZoom='',statistics='0|0|0';
 const wordKeys={
@@ -389,23 +392,25 @@ function browserSettings() {
     shaderToggleLabel.append(el('span',tr('WebGL Liquid Glass motoru (Kırılma ve ışık)','WebGL Liquid Glass engine (Refraction & lighting)')),shaderToggleInput);
     shaderToggleRow.append(shaderToggleLabel);
     glassBox.append(shaderToggleRow);
-    glassSelect(tr('Mercek profili','Bevel profile'),'glassBevel',[
-        ['0',tr('Biconvex Pill (Çift yüzey kırılma)','Biconvex Pill (Dual refraction)')],
-        ['1',tr('Dome Lens (Büyüteç kubbe)','Dome Lens (Magnifier)')]
+    glassSelect(tr('Cam materyali (rust-glass)','Glass material (rust-glass)'),'glassPreset',[
+        ['regular',tr('Regular (Dengeli kristal cam)','Regular (Balanced crystal glass)')],
+        ['clear',tr('Clear (Saf şeffaf mercek)','Clear (Ultra-transparent lens)')],
+        ['thick',tr('Thick (Derin buzlu panel)','Thick (Deep frosted panel)')],
+        ['lens',tr('Lens / Blob (Sıvı damla kırılması)','Lens / Blob (Liquid droplet refraction)')]
     ]);
     glassSlider(tr('Kırılma (Refraction)','Refraction'),'glassRefraction',0,150,'%');
-    glassSlider(tr('Renk sapması (Chromatic)','Chromatic aberration'),'glassChroma',0,100,'%');
-    glassSlider(tr('Kenar parlaması (Edge)','Edge highlight'),'glassEdge',0,100,'%');
-    glassSlider(tr('Işık yansıması (Specular)','Specular highlight'),'glassSpecular',0,100,'%');
-    glassSlider(tr('Fresnel yansıması','Fresnel reflection'),'glassFresnel',0,150,'%');
-    glassSlider(tr('Shader bulanıklığı','Shader blur'),'glassBlur',0,100,'%');
+    glassSlider(tr('Renk dağılımı (Dispersion)','Color dispersion'),'glassChroma',0,100,'%');
+    glassSlider(tr('Koyu kenar kırılması (Dark edge)','Dark edge refraction'),'glassEdge',0,100,'%');
+    glassSlider(tr('Işık halkası (Specular rim)','Specular rim'),'glassSpecular',0,100,'%');
+    glassSlider(tr('İç parlama (Inner glow)','Inner glow'),'glassFresnel',0,150,'%');
+    glassSlider(tr('Bulanıklık (Blur)','Backdrop blur'),'glassBlur',0,100,'%');
     const previewHolder=el('div','','lg-preview-wrap');
     glassBox.append(previewHolder);
     requestAnimationFrame(()=>window.NegativeLiquidGlass?.mountPreview(previewHolder));
     const resetRow=el('div','','glass-row');
     btn(tr('Varsayılan cam ayarları','Reset glass settings'),()=>{
         cfg.glassOpacity=12;cfg.glassBackdrop='acrylic';cfg.glassBorder=14;cfg.glassRadius=14;cfg.glassTint='theme';
-        cfg.glassShader=true;cfg.glassRefraction=69;cfg.glassChroma=18;cfg.glassEdge=35;cfg.glassSpecular=40;cfg.glassFresnel=100;cfg.glassBlur=22;cfg.glassBevel=0;
+        cfg.glassShader=true;cfg.glassPreset='regular';cfg.glassRefraction=72;cfg.glassChroma=20;cfg.glassEdge=42;cfg.glassSpecular=48;cfg.glassFresnel=100;cfg.glassBlur=24;cfg.glassBevel=0;
         apply();save();render();
     },resetRow);
     glassBox.append(resetRow);
@@ -437,7 +442,8 @@ function browserSettings() {
             }else{
                 const pal=(item.mode==='light'||(item.mode==='dual'&&cfg.light))?(item.light||item.dark):(item.dark||item.light);
                 if(pal?.accent)cfg.theme=pal.accent;
-                if(cfg.uiStyle==='classic'&&item.id==='fluent')cfg.uiStyle='fluent';
+                if(item.id==='liquid-glass'){cfg.uiStyle='liquid';cfg.glassShader=true;}
+                else if(cfg.uiStyle==='classic'&&item.id==='fluent')cfg.uiStyle='fluent';
             }
             apply();save();render();
         };
@@ -628,7 +634,7 @@ function applyLanguage(){
     $('#add').title=t.tab;
     $('#saveSite').title=t.save;
     $('#saveSite').textContent='☆ '+t.save;
-    $('#mail').textContent=t.mail;
+    if($('#mail'))$('#mail').textContent=t.mail;
     $('#settings').title=tr('Menü','Menu');$('#settings').setAttribute('aria-label',$('#settings').title);
     for(const [id,name] of [['extensionsButton',names[11]],['downloadsButton',names[3]],['statisticsButton',names[14]]]){
         const button=document.getElementById(id);
@@ -644,7 +650,6 @@ function applyLanguage(){
     $('.date').textContent=new Intl.DateTimeFormat(cfg.language,{weekday:'long',month:'long',day:'numeric'}).format(new Date());
     paintStats();
 }
-const mail=btn('',()=>send('open https://mail.google.com/mail/u/0/#inbox'),$('header'));mail.id='mail';
 function normMark(entry){
     if(!entry)return null;
     if(typeof entry==='string'){
@@ -1347,8 +1352,8 @@ $('#downloadsButton').onclick=()=>show(names[3]);
 $('.deskbar button').onclick=exit;
 let dock=el('section','','toolshelf');$('main').append(dock);for(const [symbol,n] of [['⚙',names[9]],['★',names[7]],['◷',names[12]],['↧',names[3]]]){let b=btn('',()=>show(n),dock);b.append(el('i',symbol),el('span',localLabel(n),'dock-label'),el('small','↗'))}let clock=el('time');$('.hero').append(clock);function time(){clock.textContent=new Intl.DateTimeFormat(cfg.language,{hour:'2-digit',minute:'2-digit'}).format(new Date())}time();setInterval(()=>{if(!document.hidden&&!$('main').hidden)time()},60000);
 let gesture;document.addEventListener('pointerdown',e=>{if(e.altKey)gesture=[e.clientX,e.clientY]});document.addEventListener('pointerup',e=>{if(gesture){let dx=e.clientX-gesture[0];if(Math.abs(dx)>60)send(dx>0?'forward':'back');gesture=null}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!center.hidden)exit();if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();send('find-page')}if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();show(names[1])}if(e.altKey&&cfg.keys[e.key.toLowerCase()]){e.preventDefault();actions[cfg.keys[e.key.toLowerCase()]]?.()}});
-chrome.webview.addEventListener('message',({data})=>{if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!center.hidden)exit();if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key===','){e.preventDefault();show(names[9]);return}if(e.ctrlKey&&!e.altKey&&e.shiftKey&&e.key.toLowerCase()==='e'){e.preventDefault();send(document.body.classList.contains('editor-open')?'editor-close':'editor-open');return}if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();send('find-page')}if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();show(names[1])}if(e.altKey&&cfg.keys[e.key.toLowerCase()]){e.preventDefault();actions[cfg.keys[e.key.toLowerCase()]]?.()}});
+chrome.webview.addEventListener('message',({data})=>{if(data.startsWith('update-available:')){window.NegativeUpdater?.onAvailable(data.slice(17));return}if(data.startsWith('update-status:')){window.NegativeUpdater?.onStatus(data.slice(14));return}if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
 if(data.startsWith('import-browsers:')){
     try{detectedBrowsers=JSON.parse(data.slice(16));}catch{detectedBrowsers=[];}
     if(!center.hidden&&view===names[9])render();

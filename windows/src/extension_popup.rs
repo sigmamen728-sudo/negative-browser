@@ -130,7 +130,7 @@ impl ExtensionPopup {
             Kind::TabMenu { .. }=>(250,232),
         };
         let tab_menu=matches!(self.kind,Kind::TabMenu { .. });
-        let top = if tab_menu { 42 } else { 91 } * scale / 96;
+        let top = if tab_menu { 40 } else { 88 } * scale / 96;
         let right = if self.kind == Kind::Statistics { 47 * scale / 96 } else { 8 };
         let width = (width * scale / 96).min(client.right.saturating_sub(right+4)).max(1);
         let height = (height * scale / 96).min(client.bottom.saturating_sub(top+6)).max(1);

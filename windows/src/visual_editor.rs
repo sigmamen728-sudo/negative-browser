@@ -64,9 +64,7 @@ pub fn spawn_wp_search(hwnd: HWND, query: String) {
             Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
             _ => "{\"plugins\":[]}".to_owned(),
         };
-        unsafe {
-            crate::post(HWND(hwnd_raw as *mut _), crate::Event::WpSearchResult(body));
-        }
+        crate::post(HWND(hwnd_raw as *mut _), crate::Event::WpSearchResult(body));
     });
 }
 
@@ -139,12 +137,10 @@ pub fn spawn_wp_install(hwnd: HWND, profile: PathBuf, slug: String, name: String
         let mut css = String::new();
         let mut js = String::new();
         collect_assets(&extract_dir, &mut css, &mut js, 0);
-        unsafe {
-            crate::post(
-                HWND(hwnd_raw as *mut _),
-                crate::Event::WpPluginInstalled(name, css, js),
-            );
-        }
+        crate::post(
+            HWND(hwnd_raw as *mut _),
+            crate::Event::WpPluginInstalled(name, css, js),
+        );
     });
 }
 

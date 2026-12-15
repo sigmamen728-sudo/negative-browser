@@ -42,7 +42,7 @@ impl Ui {
  let mut rect=RECT::default();let _=GetClientRect(self.hwnd,&mut rect);
  let dpi=GetDpiForWindow(self.hwnd) as i32;
  // In fullscreen the page owns the whole window and the toolbar gets no space
- let top=if self.chromeless{0}else{((if self.focus{44}else if self.bookmarks{130}else{96})*dpi+48)/96};
+ let top=if self.chromeless{0}else{((if self.focus{42}else if self.bookmarks{122}else{90})*dpi+48)/96};
  if let Some(c)=&self.shell{let mut chrome=rect;if !self.full && !self.editor{chrome.bottom=top;}let _=c.SetBounds(chrome);}
  rect.top=top;
  if self.editor && !self.chromeless {
@@ -128,13 +128,15 @@ pub unsafe fn start(env:&ICoreWebView2Environment,hwnd:HWND,shared:bool)->Result
  let lg = crate::liquid_glass::shader_bootstrap();
  let ve = crate::visual_editor::shell_bootstrap();
  let ci = crate::crab_intro::shell_bootstrap();
+ let up = crate::updater::shell_bootstrap();
  let html_str = format!(
-     "{}{}{}{}{}{}{}",
+     "{}{}{}{}{}{}{}{}",
      include_str!("shell.html"),
      include_str!("brand.html"),
      lg,
      ve,
      ci,
+     up,
      include_str!("ultimate.html"),
      include_str!("layout.html")
  );

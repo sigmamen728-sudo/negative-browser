@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+#![allow(dead_code)]
 
 mod monitor;
 mod background;
@@ -13,6 +14,7 @@ mod import_data;
 mod liquid_glass;
 mod visual_editor;
 mod crab_intro;
+mod updater;
 const BRAND: &str = if cfg!(feature = "babaogul") {"babaogul"} else {"NEGATIVE"};
 const WINDOW_TITLE: windows::core::PCWSTR = if cfg!(feature = "babaogul") {w!("babaogul")} else {w!("NEGATIVE")};
 mod ultimate;
@@ -45,7 +47,6 @@ use windows::{
             LibraryLoader::GetModuleHandleW,
         },
         UI::{
-            Controls::{NMHDR, TCN_SELCHANGE},
             HiDpi::{GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2},
             Input::KeyboardAndMouse::*,
             WindowsAndMessaging::*,
@@ -88,6 +89,8 @@ enum Event {
     EditorResult(String),
     WpSearchResult(String),
     WpPluginInstalled(String, String, String),
+    UpdateAvailable(String),
+    UpdateCheckStatus(String),
     MediaChecked(u32,bool),
     Environment(Result<ICoreWebView2Environment>),
     Page(u32, Result<Page>),
@@ -309,6 +312,14 @@ impl Browser {
         if self.tools.split==Some(self.tabs[index].id){self.tools.split=Some(self.tabs[self.active].id);}
         if index != self.active && self.page_fullscreen { self.set_fullscreen(false); }
         if index != self.active {
+            if self.ui.editor {
+                self.ui.editor = false;
+                if let Some(p) = &self.tabs[self.active].page {
+                    web::eval_editor(&p.core, self.ui.hwnd, "window.__negEd&&window.__negEd.disable();null");
+                }
+                self.ui.send("editor-closed");
+                self.bounds = self.ui.layout();
+            }
             let old = &mut self.tabs[self.active];
             old.hidden = Instant::now();
             if let Some(page) = &old.page { page.hide(); }
@@ -350,7 +361,15 @@ impl Browser {
         }
         if self.tools.split==Some(self.tabs[index].id){self.tools.split=None;}
         let was_active = index == self.active;
-        if !self.tabs[index].url.is_empty(){if self.closed.len()>=32{self.closed.remove(0);}self.closed.push(self.tabs[index].url.clone());}
+        if was_active && self.ui.editor {
+            self.ui.editor = false;
+            self.ui.send("editor-closed");
+            self.bounds = self.ui.layout();
+        }
+        if !self.tabs[index].url.is_empty() && !self.tabs[index].url.starts_with("negative://") {
+            if self.closed.len()>=32{self.closed.remove(0);}
+            self.closed.push(self.tabs[index].url.clone());
+        }
         let closed=self.tabs.remove(index);
         if closed.load_ms.is_some() || closed.same_document {
             if self.jump_worker.is_some()||self.jump_identity.is_some() {
@@ -686,7 +705,7 @@ impl Browser {
             Action::Saver => {
                 self.saver = self.saver.next();
                 if self.saver == Saver::Off {
-                    for (index, tab) in self.tabs.iter_mut().enumerate() {
+                    for tab in self.tabs.iter_mut() {
                         if tab.sleep == Sleep::Awake { continue; }
                         if let Some(page) = &tab.page { page.resume(); }
                         if tab.sleep != Sleep::Awake {
@@ -775,6 +794,8 @@ impl Browser {
             Event::ToolResult(msg)=>self.publish_tool_result(&msg),
             Event::EditorResult(raw)=>self.ui.send(&format!("editor-state:{raw}")),
             Event::WpSearchResult(raw)=>self.ui.send(&format!("wp-search-res:{raw}")),
+            Event::UpdateAvailable(raw)=>self.ui.send(&format!("update-available:{raw}")),
+            Event::UpdateCheckStatus(st)=>self.ui.send(&format!("update-status:{st}")),
             Event::WpPluginInstalled(name,css,js)=>{
                 if let Some(p)=&self.tabs[self.active].page{
                     let payload=visual_editor::build_inject_payload(&css,&js);
@@ -788,7 +809,9 @@ impl Browser {
             Event::Command(cmd)=>{let (op,arg)=cmd.split_once(' ').unwrap_or((&cmd,""));let mut ids=arg.split_whitespace().filter_map(|v|v.parse::<u32>().ok());let ix=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id));
             if self.extra(op,arg){self.refresh();return;}
             match op{
-            "ready"=>{self.ui.last.clear();self.publish_memory();},"go"=>if let Ok(url)=destination(arg){self.go(url)},
+            "ready"=>{self.ui.last.clear();self.publish_memory();updater::spawn_check(self.ui.hwnd,false);},"go"=>if let Ok(url)=destination(arg){self.go(url)},
+            "update-check"=>updater::spawn_check(self.ui.hwnd,arg.trim()=="manual"),
+            "update-install"=>updater::spawn_download_and_install(self.ui.hwnd,arg.trim().to_owned()),
             "new"=>self.new_tab(None),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
             "settings-tab"=>{
                 if self.ui.editor {
@@ -993,7 +1016,7 @@ impl Browser {
             Event::Finished(id, nav, success, time) => {
                 let mut visited=None;
                 let mut fallback=None;
-                if let Some((index, tab)) = self.tabs.iter_mut().enumerate().find(|(_, tab)| tab.id == id) {
+                if let Some((_, tab)) = self.tabs.iter_mut().enumerate().find(|(_, tab)| tab.id == id) {
                     if let Some((_, start)) = tab.navigation.filter(|(known, _)| *known == nav) {
                         tab.navigation = None;
                         tab.load_ms = success.then(|| time.saturating_duration_since(start).as_millis());

@@ -2,14 +2,14 @@
   <img src="assets/negative-logo.webp" alt="NEGATIVE Browser Logo" width="112" height="112" />
 </p>
 
-<h1 align="center">NEGATIVE Browser 5.0.0</h1>
+<h1 align="center">NEGATIVE Browser v1</h1>
 
 <p align="center">
   <strong>A fast, lightweight, open-source web browser built in pure Rust for Windows and macOS.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v5.0.0"><img src="https://img.shields.io/badge/release-v5.0.0-ff5f7e?style=flat-square" alt="Release v5.0.0" /></a>
+  <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1"><img src="https://img.shields.io/badge/release-v1%20(1.0.0)-ff5f7e?style=flat-square" alt="Release v1" /></a>
   <img src="https://img.shields.io/badge/language-Rust-f95d2b?style=flat-square" alt="Rust" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-3b82f6?style=flat-square" alt="Platforms" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
@@ -19,7 +19,7 @@
 
 ## Overview
 
-**NEGATIVE** is an independent, open-source desktop browser written in **Rust** (compiled with `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, and static CRT on Windows). It pairs native OS web engines (**WebView2 / Chromium** on Windows, **WKWebView** on macOS) with a tiny native shell (`1.69 MB` on Windows, `802 KB` DMG on macOS), real **Windows 11 DWM Acrylic/Mica + WebGL Liquid Glass**, a built-in **No-Code Visual Website Editor**, and strict local privacy.
+**NEGATIVE** is an independent, open-source desktop browser written in **Rust** (compiled with `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, and static CRT on Windows). It pairs native OS web engines (**WebView2 / Chromium** on Windows, **WKWebView** on macOS) with a tiny native shell (`1.72 MB` on Windows, `802 KB` DMG on macOS), real **Windows 11 DWM Acrylic/Mica + GPU Liquid Glass optics**, a built-in **No-Code Visual Website Editor**, automatic **GitHub Release update notifications**, and strict local privacy.
 
 All official releases are packaged completely **clean** — zero preloaded personal data, zero accounts, zero tracking, and zero telemetry.
 
@@ -27,11 +27,12 @@ All official releases are packaged completely **clean** — zero preloaded perso
 
 ## Key Features
 
-- **Pure-Rust Native Shell (`1.69 MB` Windows / `802 KB` macOS DMG):** Instant startup, low memory footprint, and zero Electron/Node overhead.
-- **WebGL Liquid Glass + Native OS Vibrancy:** Combines Windows 11 DWM Acrylic / Mica / Mica Alt translucency with a real GPU-accelerated WebGL GLSL Liquid Glass shader (refraction, chromatic aberration, 9-tap Gaussian blur, Fresnel reflection, Blinn-Phong specular highlights, and live interactive preview).
-- **12 Built-In Color Themes & Custom Controls:** Classic, Fluent, OLED Black, Deep Tide, Glacier, Solarized, Catppuccin Mocha/Latte, Nord, Dracula, Tokyo City, and Gruvbox — with adjustable glass opacity (`0–75%`), border glow, and universal corner roundness (`0–24 px`).
-- **No-Code Visual Website Editor (`Düzenle (Beta)`):** Right-click any webpage to open side-by-side panels that shrink the page cleanly without overlapping it. Click or drag-and-drop ready elements, edit text/images/colors/layout without code, search & install frontend assets from **WordPress.org** locally, and save changes **strictly locally in your own browser** (never modifies remote servers).
-- **Clean Chrome-Style UX:** Dedicated `negative://settings` tab, compact essential three-dots menu, borderless macOS-style window controls, and a favicon bookmarks bar with overflow menu.
+- **Pure-Rust Native Shell (`1.72 MB` Windows / `802 KB` macOS DMG):** Instant startup, low memory footprint, and zero Electron/Node overhead.
+- **GPU Liquid Glass Optics & Analytical Spring Physics:** Continuous-curvature Apple superellipse (`sd_squircle`) corners, dual-ring bevel + liquid-droplet pinch refraction, far-side chromatic dispersion, caustic tinted drop shadows, touch-point radial press glow, 4 material presets (`Regular`, `Clear`, `Thick`, `Lens`), and analytical damped-spring active-tab morphing (`0%` idle CPU) paired with native Windows 11 DWM Acrylic / Mica / Mica Alt.
+- **13 Built-In Themes & Custom Controls:** Classic, Liquid Glass, Fluent, OLED Black, Deep Tide, Glacier, Solarized, Catppuccin Mocha/Latte, Nord, Dracula, Tokyo City, and Gruvbox — with adjustable glass opacity (`0–75%`), border glow, and universal corner roundness (`0–24 px`).
+- **No-Code Visual Website Editor (`Düzenle (Beta)`):** Right-click any webpage (or press `Ctrl+Shift+E`) to open side-by-side panels that shrink the page cleanly without overlapping it. Drag-and-drop ready elements & WordPress Gutenberg blocks, edit text/images/colors without code, search & locally inject frontend assets from **WordPress.org**, and save changes **strictly locally in your own browser** (never modifies remote servers).
+- **Automatic GitHub Update Checker & 1-Click Upgrade:** Asynchronously checks GitHub Releases in the background and offers a 1-click upgrade that preserves 100% of your bookmarks, passwords, extensions, and settings.
+- **Clean Chrome-Style UX:** Dedicated `negative://settings` tab (`Ctrl+,`), compact essential three-dots menu, borderless macOS-style window controls, and a favicon bookmarks bar with overflow menu.
 - **Memory & Speed Controls:** 4 tab sleep modes (`Lowest RAM` from 30s, `Balanced`, `Fastest`, `Most tabs`), configurable RAM threshold (`512 MiB` – `3 GiB`), built-in ad & tracker blocker, and Chromium GPU/Zero-Copy/Parallel Downloading flags.
 - **Pure-Rust Browser Data Importer:** Import bookmarks (up to 2,000), history (pure-Rust SQLite 3 B-tree reader), extensions, and CSV passwords from Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, and Firefox.
 - **First-Launch Experience:** Pixel-art Rust crab rising from the sea on first launch, followed by a clean onboarding wizard.
@@ -41,21 +42,21 @@ All official releases are packaged completely **clean** — zero preloaded perso
 
 ## Download & Installation
 
-Download the latest clean **v5.0.0** release from the [**GitHub Releases page**](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v5.0.0):
+Download the latest clean **v1** release from the [**GitHub Releases page**](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1):
 
 | Platform | File | Size |
 |---|---|---|
-| **Windows (x64 Installer)** | `NEGATIVE-5.0.0-Setup.exe` | `2.96 MB` |
-| **macOS (Apple Silicon `arm64`)** | `NEGATIVE-5.0.0-macOS-aarch64.dmg` | `802 KB` |
-| **Full Open-Source Archive** | `NEGATIVE-5.0.0-source.zip` | `557 KB` |
+| **Windows (x64 Installer)** | `NEGATIVE-v1-Setup.exe` | `2.96 MB` |
+| **macOS (Apple Silicon `arm64`)** | `NEGATIVE-v1-macOS-aarch64.dmg` | `802 KB` |
+| **Full Open-Source Archive** | `NEGATIVE-v1-source.zip` | `568 KB` |
 
 ### Windows
-1. Download and run **`NEGATIVE-5.0.0-Setup.exe`**.
+1. Download and run **`NEGATIVE-v1-Setup.exe`**.
 2. If you already have an older version of NEGATIVE installed, the installer automatically closes it, removes the old binaries, and preserves all of your existing bookmarks, passwords, extensions, and settings.
 3. Fresh installs start completely clean with zero personal data.
 
 ### macOS (Apple Silicon)
-1. Download and open **`NEGATIVE-5.0.0-macOS-aarch64.dmg`**.
+1. Download and open **`NEGATIVE-v1-macOS-aarch64.dmg`**.
 2. Drag **`NEGATIVE.app`** into your **`Applications`** folder.
 
 ---
@@ -74,7 +75,7 @@ Because NEGATIVE is a free, independent open-source project without paid commerc
 ### How to Open NEGATIVE Safely
 
 #### On Windows (SmartScreen)
-1. Double-click `NEGATIVE-5.0.0-Setup.exe`.
+1. Double-click `NEGATIVE-v1-Setup.exe`.
 2. When the blue **"Windows protected your PC"** dialog appears, click **"More info"**.
 3. Click **"Run anyway"** to start the installer.
 
@@ -97,19 +98,19 @@ You never have to take our word for it — you can independently verify everythi
 4. **Verify File Integrity (SHA-256 Checksums):**
 
 ```text
-68D0511227E7AFE5363DC88097EFA38CCAED12F859395531245C2BBC8C2E2003  NEGATIVE-5.0.0-Setup.exe
-F95AD8DDD41968752F071EC5C278A050C4AB0215EB0A7F1BC62F7F029C6F7A51  NEGATIVE-5.0.0-macOS-aarch64.dmg
+4958DE0380D0F07C0FC480D7D71B6BC4DEE0576EA07FA32C67BCAC67AC241379  NEGATIVE-v1-Setup.exe
+F95AD8DDD41968752F071EC5C278A050C4AB0215EB0A7F1BC62F7F029C6F7A51  NEGATIVE-v1-macOS-aarch64.dmg
 ```
-*(The `NEGATIVE-5.0.0-source.zip` SHA-256 checksum is published directly in the [v5.0.0 Release Notes](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v5.0.0).)*
+*(The `NEGATIVE-v1-source.zip` SHA-256 checksum is published directly in the [v1 Release Notes](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1).)*
 
 **Verify on Windows (PowerShell):**
 ```powershell
-Get-FileHash .\NEGATIVE-5.0.0-Setup.exe -Algorithm SHA256
+Get-FileHash .\NEGATIVE-v1-Setup.exe -Algorithm SHA256
 ```
 
 **Verify on macOS (Terminal):**
 ```bash
-shasum -a 256 NEGATIVE-5.0.0-macOS-aarch64.dmg
+shasum -a 256 NEGATIVE-v1-macOS-aarch64.dmg
 ```
 
 ---

@@ -305,6 +305,41 @@ body.lg-webgl-on #rail button.on{background:color-mix(in srgb,var(--glass-tint) 
 #lg-preview-box{position:relative;width:100%;height:176px;border-radius:var(--glass-rad,14px);overflow:hidden;border:1px solid var(--border);cursor:grab;touch-action:none;user-select:none}
 #lg-preview-box:active{cursor:grabbing}
 #lg-preview-box canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+
+/* === Ultra-Clean Chrome, Smooth Spring Transitions & Scrollbars === */
+*{ -webkit-font-smoothing:antialiased }
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 18%,transparent);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--ink) 32%,transparent)}
+
+header{height:42px;padding:0 10px;gap:6px;border-bottom:1px solid color-mix(in srgb,var(--border) 45%,transparent)}
+nav{height:48px;padding:0 12px;gap:6px}
+#bookmarks{height:32px;padding:0 12px;gap:4px;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+#center,#negEdLeft,#negEdRight{top:122px!important}
+body.no-bookmarks #center,body.no-bookmarks #negEdLeft,body.no-bookmarks #negEdRight{top:90px!important}
+body.focus #center,body.focus #negEdLeft,body.focus #negEdRight{top:42px!important}
+main{height:calc(100vh - 122px)!important}
+.no-bookmarks main{height:calc(100vh - 90px)!important}
+.focus.no-bookmarks main{height:calc(100vh - 42px)!important}
+
+.tab{height:30px;font-size:12.5px;font-weight:500;padding:0 8px 0 10px;gap:7px;transition:background .18s cubic-bezier(.22,1,.36,1),color .18s,transform .18s cubic-bezier(.22,1,.36,1)}
+.tab.active{font-weight:600}
+.tab b{width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-weight:500;font-size:13px;line-height:1;transition:opacity .14s,background .14s}
+.tab b:hover{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+
+nav>button{width:32px;height:32px;border-radius:9px;transition:background .16s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
+nav>button:active{transform:scale(.92)}
+nav form.addr{height:34px;padding:0 13px;gap:9px;font-size:13px;transition:border-color .18s,box-shadow .18s,background .18s}
+nav form.addr span{opacity:.55;font-size:13px}
+nav form.addr:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+
+.hero .search{height:48px;padding:0 16px;font-size:14px;transition:border-color .2s,box-shadow .2s,transform .2s cubic-bezier(.22,1,.36,1)}
+.hero .search:focus-within{transform:translateY(-1px);box-shadow:0 10px 28px rgba(0,0,0,.18),0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.links button,.toolshelf button{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s,background .18s,box-shadow .18s}
+.links button:hover{transform:translateY(-1.5px);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.links button:active,.toolshelf button:active{transform:scale(.98)}
+#saveSite{font-size:11.5px;height:24px;padding:0 9px;border-radius:7px}
 </style>
 
 

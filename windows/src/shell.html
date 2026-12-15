@@ -17,7 +17,8 @@ $('#settings').onclick=()=>{if(!panel.hidden)dismiss();send('menu-open')};docume
 chrome.webview.addEventListener('message',({data})=>{if(data==='focus'){$('#address').focus();$('#address').select();return}if(!data.startsWith("home=")&&!data.startsWith("perf="))return;const p=new URLSearchParams(data);rows=p.getAll('tab').map(v=>v.split('\t'));let a=rows.find(t=>t[1].includes('a'));if(!a)return;$('main').hidden=p.get('home')!=='1';if(activeTab!==a[0] || activeUrl!==a[3]){
  if(activeTab===a[0]&&activeUrl!==a[3]&&!drafts.has(a[0])) address.scrollLeft=0;
  activeTab=a[0];activeUrl=a[3];
- address.value=drafts.get(activeTab)??activeUrl;
+ const displayUrl=activeUrl.startsWith('negative://settings')?'negative://settings':activeUrl;
+ address.value=drafts.get(activeTab)??displayUrl;
  homeSearch.value=searchDrafts.get(activeTab)??'';
 }
 const live=new Set(rows.map(t=>t[0]));
