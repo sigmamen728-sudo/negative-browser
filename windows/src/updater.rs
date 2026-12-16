@@ -76,23 +76,123 @@ fn extract_json_str(json: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Finds the Windows Setup `.exe` `browser_download_url` inside GitHub's `assets` array.
-fn extract_windows_setup_url(json: &str) -> Option<String> {
+/// Finds the Windows Setup `.exe` `(browser_download_url, sha256_hex)` inside GitHub's `assets` array.
+fn extract_windows_setup_asset(json: &str) -> Option<(String, String)> {
     let needle = "\"browser_download_url\"";
     let mut search = json;
+    let mut offset = 0usize;
     while let Some(pos) = search.find(needle) {
-        let slice = &search[pos..];
+        let abs = offset + pos;
+        let slice = &json[abs..];
         if let Some(url) = extract_json_str(slice, "browser_download_url") {
             let lower = url.to_ascii_lowercase();
             if lower.starts_with("https://github.com/sigmamen728-sudo/negative-browser/releases/download/")
                 && lower.ends_with(".exe")
             {
-                return Some(url);
+                // Look back within the same JSON asset object (between preceding '{' and current url) for "digest":"sha256:..."
+                let obj_start = json[..abs].rfind('{').unwrap_or(0);
+                let obj_slice = &json[obj_start..abs];
+                let sha = extract_json_str(obj_slice, "digest")
+                    .and_then(|d| d.strip_prefix("sha256:").map(str::to_ascii_lowercase))
+                    .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .unwrap_or_default();
+                return Some((url, sha));
             }
         }
-        search = &search[pos + needle.len()..];
+        offset = abs + needle.len();
+        search = &json[offset..];
     }
     None
+}
+
+/// Pure-Rust FIPS 180-4 SHA-256 implementation for verifying downloaded update installers.
+fn sha256_file(path: &std::path::Path) -> std::io::Result<String> {
+    use std::io::Read;
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+    let compress = |h: &mut [u32; 8], block: &[u8; 64]| {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([block[4 * i], block[4 * i + 1], block[4 * i + 2], block[4 * i + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = *h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g; g = f; f = e; e = d.wrapping_add(t1);
+            d = c; c = b; b = a; a = t1.wrapping_add(t2);
+        }
+        for (slot, delta) in h.iter_mut().zip([a, b, c, d, e, f, g, hh]) {
+            *slot = slot.wrapping_add(delta);
+        }
+    };
+    let mut file = std::fs::File::open(path)?;
+    let mut buf = [0u8; 8192];
+    let mut rem = [0u8; 64];
+    let mut rem_len = 0usize;
+    let mut total_bits = 0u64;
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 { break; }
+        total_bits = total_bits.wrapping_add((n as u64) * 8);
+        let mut slice = &buf[..n];
+        if rem_len > 0 {
+            let take = (64 - rem_len).min(slice.len());
+            rem[rem_len..rem_len + take].copy_from_slice(&slice[..take]);
+            rem_len += take;
+            slice = &slice[take..];
+            if rem_len == 64 {
+                compress(&mut h, &rem);
+                rem_len = 0;
+            }
+        }
+        while slice.len() >= 64 {
+            let block: &[u8; 64] = slice[..64].try_into().unwrap();
+            compress(&mut h, block);
+            slice = &slice[64..];
+        }
+        if !slice.is_empty() {
+            rem[..slice.len()].copy_from_slice(slice);
+            rem_len = slice.len();
+        }
+    }
+    rem[rem_len] = 0x80;
+    rem_len += 1;
+    if rem_len > 56 {
+        rem[rem_len..64].fill(0);
+        compress(&mut h, &rem);
+        rem_len = 0;
+    }
+    rem[rem_len..56].fill(0);
+    rem[56..64].copy_from_slice(&total_bits.to_be_bytes());
+    compress(&mut h, &rem);
+    let mut hex = String::with_capacity(64);
+    for word in h {
+        use std::fmt::Write as _;
+        let _ = write!(hex, "{word:08x}");
+    }
+    Ok(hex)
 }
 
 fn json_escape(s: &str) -> String {
@@ -114,7 +214,7 @@ fn json_escape(s: &str) -> String {
 }
 
 /// Rate-limit-free fallback: follow `releases/latest` redirect to extract `tag_name` & `html_url`.
-fn fetch_latest_via_redirect(ua: &str) -> Option<(String, String, String)> {
+fn fetch_latest_via_redirect(ua: &str) -> Option<(String, String, String, String)> {
     let out = Command::new("curl.exe")
         .args([
             "-fsSLI",
@@ -139,11 +239,11 @@ fn fetch_latest_via_redirect(ua: &str) -> Option<(String, String, String)> {
     if tag.is_empty() || tag == eff {
         return None;
     }
-    Some((tag, eff, String::new()))
+    Some((tag, eff, String::new(), String::new()))
 }
 
-/// Fetches `(tag_name, html_url, setup_url)` from GitHub Releases.
-fn fetch_latest_release() -> Option<(String, String, String)> {
+/// Fetches `(tag_name, html_url, setup_url, setup_sha256)` from GitHub Releases.
+fn fetch_latest_release() -> Option<(String, String, String, String)> {
     let ua = format!("User-Agent: NEGATIVE-Browser/{CURRENT_VERSION}");
     if let Ok(o) = Command::new("curl.exe")
         .args([
@@ -164,8 +264,8 @@ fn fetch_latest_release() -> Option<(String, String, String)> {
             if let Some(tag) = extract_json_str(&body, "tag_name") {
                 let page_url = extract_json_str(&body, "html_url")
                     .unwrap_or_else(|| RELEASES_PAGE_URL.to_owned());
-                let setup_url = extract_windows_setup_url(&body).unwrap_or_default();
-                return Some((tag, page_url, setup_url));
+                let (setup_url, setup_sha) = extract_windows_setup_asset(&body).unwrap_or_default();
+                return Some((tag, page_url, setup_url, setup_sha));
             }
         }
     }
@@ -177,7 +277,7 @@ fn fetch_latest_release() -> Option<(String, String, String)> {
 pub fn spawn_check(hwnd: HWND, manual: bool) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
-        let Some((tag, page_url, setup_url)) = fetch_latest_release() else {
+        let Some((tag, page_url, setup_url, setup_sha)) = fetch_latest_release() else {
             if manual {
                 crate::post(
                     HWND(hwnd_raw as *mut _),
@@ -190,11 +290,12 @@ pub fn spawn_check(hwnd: HWND, manual: bool) {
         if is_newer(&tag, CURRENT_VERSION) {
             let clean_ver = tag.trim_start_matches(['v', 'V']);
             let payload = format!(
-                "{{\"current\":{},\"latest\":{},\"tag\":{},\"setupUrl\":{},\"pageUrl\":{},\"manual\":{}}}",
+                "{{\"current\":{},\"latest\":{},\"tag\":{},\"setupUrl\":{},\"setupSha256\":{},\"pageUrl\":{},\"manual\":{}}}",
                 json_escape(CURRENT_VERSION),
                 json_escape(clean_ver),
                 json_escape(&tag),
                 json_escape(&setup_url),
+                json_escape(&setup_sha),
                 json_escape(&page_url),
                 if manual { "true" } else { "false" },
             );
@@ -211,17 +312,24 @@ pub fn spawn_check(hwnd: HWND, manual: bool) {
     });
 }
 
-/// Downloads the official Windows Setup `.exe` from GitHub Releases and launches it.
-pub fn spawn_download_and_install(hwnd: HWND, setup_url: String) {
+/// Downloads the official Windows Setup `.exe` from GitHub Releases, verifies its
+/// SHA-256 digest against the GitHub Release asset metadata, and only then launches it.
+pub fn spawn_download_and_install(hwnd: HWND, arg: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
+        let (setup_url, expected_sha) = match arg.split_once('\t') {
+            Some((u, s)) => (u.trim().to_owned(), s.trim().to_ascii_lowercase()),
+            None => (arg.trim().to_owned(), String::new()),
+        };
         let lower = setup_url.to_ascii_lowercase();
-        if !lower.starts_with("https://github.com/sigmamen728-sudo/negative-browser/releases/download/")
+        let valid_sha = expected_sha.len() == 64 && expected_sha.bytes().all(|b| b.is_ascii_hexdigit());
+        if !valid_sha
+            || !lower.starts_with("https://github.com/sigmamen728-sudo/negative-browser/releases/download/")
             || !lower.ends_with(".exe")
         {
             crate::post(
                 HWND(hwnd_raw as *mut _),
-                crate::Event::UpdateCheckStatus("failed".to_owned()),
+                crate::Event::UpdateCheckStatus("hash-mismatch".to_owned()),
             );
             return;
         }
@@ -239,12 +347,24 @@ pub fn spawn_download_and_install(hwnd: HWND, setup_url: String) {
             .creation_flags(CREATE_NO_WINDOW)
             .status();
         if matches!(status, Ok(s) if s.success()) && dest.exists() {
-            let _ = Command::new(&dest).spawn();
-            crate::post(
-                HWND(hwnd_raw as *mut _),
-                crate::Event::UpdateCheckStatus("launching".to_owned()),
-            );
+            match sha256_file(&dest) {
+                Ok(actual) if actual == expected_sha => {
+                    let _ = Command::new(&dest).spawn();
+                    crate::post(
+                        HWND(hwnd_raw as *mut _),
+                        crate::Event::UpdateCheckStatus("launching".to_owned()),
+                    );
+                }
+                _ => {
+                    let _ = std::fs::remove_file(&dest);
+                    crate::post(
+                        HWND(hwnd_raw as *mut _),
+                        crate::Event::UpdateCheckStatus("hash-mismatch".to_owned()),
+                    );
+                }
+            }
         } else {
+            let _ = std::fs::remove_file(&dest);
             crate::post(
                 HWND(hwnd_raw as *mut _),
                 crate::Event::UpdateCheckStatus("failed".to_owned()),
@@ -373,10 +493,10 @@ openBtn.onclick=()=>{{
 }};
 
 installBtn.onclick=()=>{{
- if(latestInfo?.setupUrl){{
+ if(latestInfo?.setupUrl&&latestInfo?.setupSha256){{
   installBtn.disabled=true;
-  installBtn.textContent=isEn()?'Downloading...':'İndiriliyor...';
-  chrome.webview.postMessage('update-install '+latestInfo.setupUrl);
+  installBtn.textContent=isEn()?'Downloading & verifying...':'İndiriliyor ve doğrulanıyor...';
+  chrome.webview.postMessage('update-install '+latestInfo.setupUrl+'\t'+latestInfo.setupSha256);
  }}else{{
   openBtn.click();
  }}
@@ -432,6 +552,11 @@ window.NegativeUpdater={{
    closeBanner(false);
    msg=en?'Installer downloaded — starting update...':'Güncelleme indirildi — kurulum başlatılıyor...';
    cls='ok';
+  }}else if(st==='hash-mismatch'){{
+   installBtn.disabled=false;
+   installBtn.textContent=en?'Update Now':'Şimdi Güncelle';
+   msg=en?'SHA-256 verification failed — download cancelled for safety.':'SHA-256 doğrulaması başarısız — güvenlik için iptal edildi.';
+   cls='warn';
   }}else if(st==='failed'){{
    installBtn.disabled=false;
    installBtn.textContent=en?'Update Now':'Şimdi Güncelle';
