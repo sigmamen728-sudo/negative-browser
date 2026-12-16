@@ -1315,6 +1315,7 @@ impl Browser {
         let vpn_code = if vpn_auto && !self.vpn.as_ref().is_some_and(|v| v.config().global_enabled) { "2" } else if vpn_on { "1" } else { "0" };
         data.append_pair("vpn", vpn_code);
         data.append_pair("vpn_count", &self.vpn.as_ref().map(|v| v.tunneled_connections()).unwrap_or(0).to_string());
+        data.append_pair("vpn_server", &self.vpn.as_ref().map(|v| v.active_relay_label()).unwrap_or_default());
         use std::fmt::Write as _;
         for (host,ms) in &self.recent_loads{
             self.row_buffer.clear();
