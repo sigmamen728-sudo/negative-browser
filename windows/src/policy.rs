@@ -68,7 +68,14 @@ pub fn destination(input: &str) -> Result<Url, &'static str> {
         if host.contains('.') || host.starts_with('[') || host == "localhost"
             || host.starts_with("localhost:")
         {
-            if let Ok(url) = Url::parse(&format!("https://{input}")) {
+            let is_local = host == "localhost"
+                || host.starts_with("localhost:")
+                || host == "127.0.0.1"
+                || host.starts_with("127.0.0.1:")
+                || host == "[::1]"
+                || host.starts_with("[::1]:");
+            let scheme = if is_local { "http" } else { "https" };
+            if let Ok(url) = Url::parse(&format!("{scheme}://{input}")) {
                 if web_url(&url) {
                     return Ok(url);
                 }
