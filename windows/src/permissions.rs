@@ -14,8 +14,8 @@ pub struct Rules {
     pub defaults: HashMap<&'static str, Choice>,
     /// origin -> kind -> choice
     pub sites: HashMap<String, HashMap<&'static str, Choice>>,
-    /// (origin, kind) granted for the next request only
-    pub once: HashSet<(String, &'static str)>,
+    /// (tab_id, origin, kind) granted for the next request in that tab only
+    pub once: HashSet<(u32, String, &'static str)>,
 }
 
 thread_local! {
@@ -102,31 +102,39 @@ pub fn load(arg: &str) {
     RULES.with(|slot| *slot.borrow_mut() = rules);
 }
 
-pub fn decide(origin: &str, name: &'static str) -> Choice {
+pub fn decide(tab_id: u32, origin: &str, name: &'static str) -> Choice {
     RULES.with(|slot| {
         let mut rules = slot.borrow_mut();
-        if rules.once.remove(&(origin.to_owned(), name)) { return Choice::Allow; }
+        if rules.once.remove(&(tab_id, origin.to_owned(), name)) { return Choice::Allow; }
         rules.sites.get(origin).and_then(|site| site.get(name)).copied()
             .or_else(|| rules.defaults.get(name).copied()).unwrap_or(Choice::Ask)
     })
 }
 
 /// Returns the origin and kind of a request when the user has to be asked, after applying saved rules.
-pub unsafe fn request(args: &ICoreWebView2PermissionRequestedEventArgs) -> Option<(String, &'static str)> {
+pub unsafe fn request(tab_id: u32, args: &ICoreWebView2PermissionRequestedEventArgs) -> Option<(String, &'static str)> {
     let mut value = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
     args.PermissionKind(&mut value).ok()?;
     let name = kind_name(value)?;
     let mut uri = PWSTR::null();
     args.Uri(&mut uri).ok()?;
     let origin = normalize_origin(&take_pwstr(uri))?;
-    match decide(&origin, name) {
+    match decide(tab_id, &origin, name) {
         Choice::Ask => Some((origin, name)),
         other => { args.SetState(state(other)).ok()?; None }
     }
 }
 
-pub fn grant_once(origin: &str, name: &'static str) {
-    RULES.with(|slot| { slot.borrow_mut().once.insert((origin.to_owned(), name)); });
+pub fn grant_once(tab_id: u32, origin: &str, name: &'static str) {
+    if let Some(norm) = normalize_origin(origin) {
+        RULES.with(|slot| { slot.borrow_mut().once.insert((tab_id, norm, name)); });
+    }
+}
+
+pub fn clear_tab(tab_id: u32) {
+    RULES.with(|slot| {
+        slot.borrow_mut().once.retain(|(id, _, _)| *id != tab_id);
+    });
 }
 
 /// For pushing rules into the profile, which otherwise keeps earlier "always allow" answers.
@@ -144,15 +152,19 @@ mod tests {
     #[test]
     fn site_rules_override_defaults_and_one_time_grants_expire() {
         load("d=mic+deny&d=camera+ask&s=https%3A%2F%2Fexample.org+mic+allow&s=https%3A%2F%2Fexample.org+geo+deny&s=https%3A%2F%2Fbad.example+bogus+allow");
-        assert_eq!(decide("https://example.org", "mic"), Choice::Allow);
-        assert_eq!(decide("https://example.org", "geo"), Choice::Deny);
-        assert_eq!(decide("https://other.example", "mic"), Choice::Deny);
-        assert_eq!(decide("https://other.example", "camera"), Choice::Ask);
-        assert_eq!(decide("https://other.example", "clipboard"), Choice::Ask);
+        assert_eq!(decide(1, "https://example.org", "mic"), Choice::Allow);
+        assert_eq!(decide(1, "https://example.org", "geo"), Choice::Deny);
+        assert_eq!(decide(1, "https://other.example", "mic"), Choice::Deny);
+        assert_eq!(decide(1, "https://other.example", "camera"), Choice::Ask);
+        assert_eq!(decide(1, "https://other.example", "clipboard"), Choice::Ask);
         assert_eq!(site_rules().len(), 2);
-        grant_once("https://once.example", "mic");
-        assert_eq!(decide("https://once.example", "mic"), Choice::Allow);
-        assert_eq!(decide("https://once.example", "mic"), Choice::Deny);
+        grant_once(1, "https://once.example", "mic");
+        assert_eq!(decide(2, "https://once.example", "mic"), Choice::Deny);
+        assert_eq!(decide(1, "https://once.example", "mic"), Choice::Allow);
+        assert_eq!(decide(1, "https://once.example", "mic"), Choice::Deny);
+        grant_once(7, "https://once.example", "mic");
+        clear_tab(7);
+        assert_eq!(decide(7, "https://once.example", "mic"), Choice::Deny);
         assert_eq!(normalize_origin("file:///C:/test.html"), None);
         assert_eq!(normalize_origin("https://EXAMPLE.ORG:443/path"), Some("https://example.org".to_owned()));
     }
