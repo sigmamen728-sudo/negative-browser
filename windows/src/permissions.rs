@@ -65,6 +65,11 @@ fn choice(word: &str) -> Option<Choice> {
     }
 }
 
+fn normalize_origin(raw: &str) -> Option<String> {
+    let origin = Url::parse(raw).ok()?.origin().ascii_serialization();
+    if origin == "null" { None } else { Some(origin) }
+}
+
 /// Replaces the rules from the shell: `d=<kind> <choice>` defaults and `s=<origin> <kind> <choice>` site rules.
 pub fn load(arg: &str) {
     if arg.len() > 200_000 { return }
@@ -74,8 +79,13 @@ pub fn load(arg: &str) {
         let mut apply = |origin: Option<String>, name: &str, choice: Choice| {
             let Some(name) = KINDS.iter().copied().find(|kind| *kind == name) else { return };
             match origin {
-                Some(origin) if rules.sites.len() <= 400 => { rules.sites.entry(origin).or_default().insert(name, choice); }
-                Some(_) => {}
+                Some(origin) => {
+                    if let Some(norm) = normalize_origin(&origin) {
+                        if rules.sites.len() < 400 || rules.sites.contains_key(&norm) {
+                            rules.sites.entry(norm).or_default().insert(name, choice);
+                        }
+                    }
+                }
                 None => { rules.defaults.insert(name, choice); }
             }
         };
@@ -108,7 +118,7 @@ pub unsafe fn request(args: &ICoreWebView2PermissionRequestedEventArgs) -> Optio
     let name = kind_name(value)?;
     let mut uri = PWSTR::null();
     args.Uri(&mut uri).ok()?;
-    let origin = Url::parse(&take_pwstr(uri)).ok()?.origin().ascii_serialization();
+    let origin = normalize_origin(&take_pwstr(uri))?;
     match decide(&origin, name) {
         Choice::Ask => Some((origin, name)),
         other => { args.SetState(state(other)).ok()?; None }
