@@ -152,10 +152,10 @@ impl ExtensionPopup {
         };
         let width = (width * scale / 96).min(client.right.saturating_sub(right+4)).max(1);
         let height = (height * scale / 96).min(client.bottom.saturating_sub(top+6)).max(1);
-        let max_x=client.right-width-right;
-        let x=match self.kind {
-            Kind::TabMenu { x, .. }=>(x as i32 * scale / 96).clamp(4,max_x.max(4)),
-            _=>max_x,
+        let max_x = (client.right - width - right).max(8);
+        let x = match self.kind {
+            Kind::TabMenu { x, .. } => (x as i32 * scale / 96).clamp(4, max_x.max(4)),
+            _ => max_x.min((client.right - width - 8).max(8)),
         };
         let mut origin = POINT { x, y: top };
         let _ = ClientToScreen(owner, &mut origin);
