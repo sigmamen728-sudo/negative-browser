@@ -112,6 +112,7 @@ enum Event {
     DownloadPrompt(u32, String, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral),
     DownloadChosen(u64, Option<String>),
     DownloadUpdated(u64),
+    VpnUpdated,
     StoreClick(u32, String, bool),
     Suspended(u32, bool),
     Failed(u32),
@@ -282,13 +283,14 @@ struct Browser {
 impl Browser {
     unsafe fn new(ui: ui::Ui, profile: PathBuf, launch_profile: PathBuf, jump_identity: Option<jump_list::Identity>) -> Self {
         let bounds = ui.layout();
+        let vpn_engine = vpn::VpnEngine::start(ui.hwnd).ok();
         let mut browser = Self {
             ui, profile, launch_profile, jump_identity, jump_worker: None, jump_pending: Vec::new(), env: None, env_pending: false, creating: None, tabs: Vec::new(),
             active: 0, next_id: 0, bounds, sampler: None, sample: None,
             tools:Default::default(), background:None, background_enabled:false,
             recent_loads:std::collections::VecDeque::with_capacity(12),load_failures:0,row_buffer:String::new(),
             tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, password_autosave:!private_session(),
-            fingerprint_shield: true, vpn: vpn::VpnEngine::start().ok(),
+            fingerprint_shield: true, vpn: vpn_engine,
             saver: Saver::Balanced, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
         };
         if cfg!(feature="clean-release") {
@@ -1149,6 +1151,12 @@ impl Browser {
                         let _ = args.SetHandled(true);
                     }
                     let _ = deferral.Complete();
+                }
+            }
+            Event::VpnUpdated => {
+                self.refresh();
+                if self.ui.vpn_open() {
+                    self.ui.send("vpn-sync");
                 }
             }
             Event::DownloadUpdated(dl_id) => {
