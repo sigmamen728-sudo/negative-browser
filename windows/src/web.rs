@@ -42,21 +42,17 @@ impl Drop for Popup {
     }
 }
 
-pub fn start_environment(hwnd: HWND, profile: &Path, proxy_port: Option<u16>) -> Result<()> {
+pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
     let directory: Vec<_> = profile.as_os_str().encode_wide().chain(Some(0)).collect();
     let ready = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |result, env| {
         post(hwnd, Event::Environment(result.and_then(|()| env.ok_or(Error::from(E_POINTER)))));
         Ok(())
     }));
     let opts=CoreWebView2EnvironmentOptions::default();
-    let mut browser_args = "--enable-gpu-rasterization --enable-zero-copy --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".to_owned();
-    if let Some(port) = proxy_port {
-        browser_args.push_str(&format!(
-            " --proxy-server=http://127.0.0.1:{port} --proxy-bypass-list=localhost;127.0.0.1;<local>"
-        ));
-    }
     unsafe{
-        opts.set_additional_browser_arguments(browser_args);
+        opts.set_additional_browser_arguments(
+            "--enable-gpu-rasterization --enable-zero-copy --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
+        );
         opts.set_are_browser_extensions_enabled(true);
     }
     let opts:ICoreWebView2EnvironmentOptions=opts.into();
