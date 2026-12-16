@@ -155,7 +155,7 @@ impl Page {
             // Without a decision here Chromium keeps its own prompt answers in the profile
             let permission = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
                 if let Some(args) = args {
-                    if let Some((origin, kind)) = permissions::request(&args) {
+                    if let Some((origin, kind)) = permissions::request(id, &args) {
                         match args.GetDeferral() {
                             Ok(deferral) => post(hwnd, Event::PermissionAsk(id, origin, kind, args.clone(), deferral)),
                             Err(_) => { let _ = args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY); }
