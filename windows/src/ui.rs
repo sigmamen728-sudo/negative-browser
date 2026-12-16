@@ -1,4 +1,4 @@
-use windows::{core::{w,Interface,PCWSTR,PWSTR,Result},Win32::{Foundation::{HWND,RECT},UI::{HiDpi::GetDpiForWindow,WindowsAndMessaging::{GetClientRect,GetWindow,SetWindowPos,GW_CHILD,HWND_BOTTOM,SWP_NOACTIVATE,SWP_NOMOVE,SWP_NOSIZE}}}};
+use windows::{core::{w,Interface,PCWSTR,PWSTR,Result},Win32::{Foundation::{HWND,RECT},UI::{HiDpi::GetDpiForWindow,WindowsAndMessaging::{GetClientRect,GetWindow,IsZoomed,SetWindowPos,GW_CHILD,HWND_BOTTOM,SWP_NOACTIVATE,SWP_NOMOVE,SWP_NOSIZE}}}};
 use webview2_com::{Microsoft::Web::WebView2::Win32::*,*};
 use crate::{post,Event};
 
@@ -41,8 +41,14 @@ impl Ui {
  pub unsafe fn layout(&self)->RECT{
  let mut rect=RECT::default();let _=GetClientRect(self.hwnd,&mut rect);
  let dpi=GetDpiForWindow(self.hwnd) as i32;
+ // Leave a thin native resize border around all 4 edges when restored so WM_NCHITTEST works
+ let pad=if self.chromeless || IsZoomed(self.hwnd).as_bool() { 0 } else { (5*dpi+48)/96 };
+ rect.left += pad;
+ rect.top += pad;
+ rect.right = (rect.right - pad).max(rect.left + 1);
+ rect.bottom = (rect.bottom - pad).max(rect.top + 1);
  // In fullscreen the page owns the whole window and the toolbar gets no space
- let top=if self.chromeless{0}else{((if self.focus{42}else if self.bookmarks{122}else{90})*dpi+48)/96};
+ let top=if self.chromeless{rect.top}else{rect.top + ((if self.focus{42}else if self.bookmarks{122}else{90})*dpi+48)/96};
  if let Some(c)=&self.shell{let mut chrome=rect;if !self.full && !self.editor{chrome.bottom=top;self.send_shell_to_bottom();}let _=c.SetBounds(chrome);}
  rect.top=top;
  if self.editor && !self.chromeless {
