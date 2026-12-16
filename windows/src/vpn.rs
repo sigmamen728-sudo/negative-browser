@@ -17,8 +17,10 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
+use windows::Win32::Foundation::HWND;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const RELAY_CACHE_FILE: &str = "negative-vpn-relays.txt";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VpnMode {
@@ -54,6 +56,7 @@ pub struct RelayServer {
 
 pub struct VpnEngine {
     pub port: u16,
+    hwnd_raw: isize,
     config: Arc<RwLock<VpnConfig>>,
     tunneled_count: Arc<AtomicU64>,
     doh_cache: Arc<RwLock<HashMap<String, (IpAddr, Instant)>>>,
@@ -63,19 +66,21 @@ pub struct VpnEngine {
 }
 
 impl VpnEngine {
-    pub fn start() -> std::io::Result<Self> {
+    pub fn start(hwnd: HWND) -> std::io::Result<Self> {
+        let hwnd_raw = hwnd.0 as isize;
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let port = listener.local_addr()?.port();
         let config = Arc::new(RwLock::new(VpnConfig::default()));
         let tunneled_count = Arc::new(AtomicU64::new(0));
         let doh_cache: Arc<RwLock<HashMap<String, (IpAddr, Instant)>>> =
             Arc::new(RwLock::new(HashMap::new()));
-        let relays: Arc<RwLock<Vec<RelayServer>>> = Arc::new(RwLock::new(Vec::new()));
+        let cached = load_cached_relays();
+        let relays: Arc<RwLock<Vec<RelayServer>>> = Arc::new(RwLock::new(cached));
         let relay_idx = Arc::new(AtomicUsize::new(0));
         let refreshing = Arc::new(AtomicBool::new(false));
 
-        // Pre-warm verified remote VPN relays in the background on startup
-        spawn_relay_refresh(relays.clone(), relay_idx.clone(), refreshing.clone());
+        // Stream verified remote VPN relays in the background on startup (instant publish on first hit)
+        spawn_relay_refresh(hwnd_raw, relays.clone(), relay_idx.clone(), refreshing.clone());
 
         let cfg_clone = config.clone();
         let cnt_clone = tunneled_count.clone();
@@ -93,13 +98,14 @@ impl VpnEngine {
                 let idx = idx_clone.clone();
                 let refr = ref_clone.clone();
                 std::thread::spawn(move || {
-                    let _ = handle_client(stream, &cfg, &cnt, &cache, &rel, &idx, &refr);
+                    let _ = handle_client(stream, hwnd_raw, &cfg, &cnt, &cache, &rel, &idx, &refr);
                 });
             }
         });
 
         Ok(Self {
             port,
+            hwnd_raw,
             config,
             tunneled_count,
             doh_cache,
@@ -116,7 +122,7 @@ impl VpnEngine {
             *guard = next;
         }
         if needs_relays && self.relays.read().map(|r| r.is_empty()).unwrap_or(true) {
-            spawn_relay_refresh(self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
+            spawn_relay_refresh(self.hwnd_raw, self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
         }
     }
 
@@ -124,13 +130,14 @@ impl VpnEngine {
         let len = self.relays.read().map(|r| r.len()).unwrap_or(0);
         if len > 1 {
             self.relay_idx.fetch_add(1, Ordering::Relaxed);
+            notify_vpn_ui(self.hwnd_raw);
         } else {
-            spawn_relay_refresh(self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
+            spawn_relay_refresh(self.hwnd_raw, self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
         }
     }
 
     pub fn refresh_relays(&self) {
-        spawn_relay_refresh(self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
+        spawn_relay_refresh(self.hwnd_raw, self.relays.clone(), self.relay_idx.clone(), self.refreshing.clone());
     }
 
     pub fn active_relay_label(&self) -> String {
@@ -163,7 +170,40 @@ impl VpnEngine {
     }
 }
 
+fn notify_vpn_ui(hwnd_raw: isize) {
+    if hwnd_raw != 0 {
+        crate::post(HWND(hwnd_raw as *mut _), crate::Event::VpnUpdated);
+    }
+}
+
+fn load_cached_relays() -> Vec<RelayServer> {
+    let path = std::env::temp_dir().join(RELAY_CACHE_FILE);
+    let Ok(raw) = std::fs::read_to_string(path) else { return Vec::new() };
+    raw.lines()
+        .filter_map(|line| {
+            let (addr, ms) = line.split_once('\t')?;
+            if addr.parse::<SocketAddr>().is_ok() {
+                Some(RelayServer { addr: addr.to_owned(), latency_ms: ms.parse().unwrap_or(150) })
+            } else {
+                None
+            }
+        })
+        .take(8)
+        .collect()
+}
+
+fn save_cached_relays(list: &[RelayServer]) {
+    let path = std::env::temp_dir().join(RELAY_CACHE_FILE);
+    let mut out = String::new();
+    for r in list.iter().take(8) {
+        use std::fmt::Write as _;
+        let _ = writeln!(out, "{}\t{}", r.addr, r.latency_ms);
+    }
+    let _ = std::fs::write(path, out);
+}
+
 fn spawn_relay_refresh(
+    hwnd_raw: isize,
     relays: Arc<RwLock<Vec<RelayServer>>>,
     relay_idx: Arc<AtomicUsize>,
     refreshing: Arc<AtomicBool>,
@@ -173,43 +213,47 @@ fn spawn_relay_refresh(
     }
     std::thread::spawn(move || {
         let candidates = fetch_relay_candidates();
-        let found: Arc<RwLock<Vec<RelayServer>>> = Arc::new(RwLock::new(Vec::new()));
         let mut handles = Vec::new();
         for addr in candidates.into_iter().take(24) {
-            let found_c = found.clone();
+            let relays_c = relays.clone();
+            let idx_c = relay_idx.clone();
             handles.push(std::thread::spawn(move || {
                 if let Some(ms) = probe_connect_relay(&addr) {
-                    if let Ok(mut guard) = found_c.write() {
-                        guard.push(RelayServer { addr, latency_ms: ms });
+                    // Publish IMMEDIATELY the millisecond any fast server responds!
+                    if let Ok(mut dst) = relays_c.write() {
+                        if let Some(existing) = dst.iter_mut().find(|r| r.addr == addr) {
+                            existing.latency_ms = ms;
+                        } else {
+                            dst.push(RelayServer { addr, latency_ms: ms });
+                        }
+                        dst.sort_by_key(|r| r.latency_ms);
+                        if dst.len() > 12 {
+                            dst.truncate(12);
+                        }
+                        idx_c.store(0, Ordering::Relaxed);
+                        save_cached_relays(&dst);
                     }
+                    notify_vpn_ui(hwnd_raw);
                 }
             }));
         }
         for h in handles {
             let _ = h.join();
         }
-        if let Ok(mut list) = found.write() {
-            list.sort_by_key(|r| r.latency_ms);
-            if !list.is_empty() {
-                if let Ok(mut dst) = relays.write() {
-                    *dst = list.clone();
-                    relay_idx.store(0, Ordering::Relaxed);
-                }
-            }
-        }
         refreshing.store(false, Ordering::SeqCst);
+        notify_vpn_ui(hwnd_raw);
     });
 }
 
 fn fetch_relay_candidates() -> Vec<String> {
     let urls = [
-        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=3500&country=all&ssl=yes&anonymity=elite",
-        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=3500&country=all&ssl=yes&anonymity=anonymous",
+        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=2000&country=all&ssl=yes&anonymity=elite",
+        "https://api.proxyscrape.com/v2/?request=displayproxies&protocol=http&timeout=2500&country=all&ssl=yes&anonymity=anonymous",
     ];
     let mut out = Vec::new();
     for url in urls {
         if let Ok(o) = Command::new("curl.exe")
-            .args(["-fsSL", "--max-time", "6", url])
+            .args(["-fsSL", "--max-time", "4", url])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
         {
@@ -223,20 +267,20 @@ fn fetch_relay_candidates() -> Vec<String> {
                 }
             }
         }
-        if out.len() >= 24 {
+        if out.len() >= 16 {
             break;
         }
     }
     out
 }
 
-/// Tests if a remote HTTP proxy actually establishes a working HTTPS CONNECT tunnel.
+/// Fast probe (<1.5s): tests if a remote HTTP proxy establishes a working HTTPS CONNECT tunnel.
 fn probe_connect_relay(addr_str: &str) -> Option<u32> {
     let sock: SocketAddr = addr_str.parse().ok()?;
     let start = Instant::now();
-    let mut stream = TcpStream::connect_timeout(&sock, Duration::from_millis(2400)).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(2600)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(2400)));
+    let mut stream = TcpStream::connect_timeout(&sock, Duration::from_millis(1200)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(1400)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(1200)));
     let probe = b"CONNECT www.roblox.com:443 HTTP/1.1\r\nHost: www.roblox.com:443\r\nProxy-Connection: keep-alive\r\n\r\n";
     stream.write_all(probe).ok()?;
     stream.flush().ok()?;
@@ -384,32 +428,33 @@ fn connect_target(
 
 fn connect_via_remote_relays(
     req: &[u8],
+    hwnd_raw: isize,
     relays: &Arc<RwLock<Vec<RelayServer>>>,
     relay_idx: &Arc<AtomicUsize>,
     refreshing: &Arc<AtomicBool>,
 ) -> Option<TcpStream> {
     let snapshot: Vec<RelayServer> = relays.read().ok()?.clone();
     if snapshot.is_empty() {
-        spawn_relay_refresh(relays.clone(), relay_idx.clone(), refreshing.clone());
+        spawn_relay_refresh(hwnd_raw, relays.clone(), relay_idx.clone(), refreshing.clone());
         return None;
     }
     let start_i = relay_idx.load(Ordering::Relaxed) % snapshot.len();
     for attempt in 0..snapshot.len().min(4) {
         let idx = (start_i + attempt) % snapshot.len();
         if let Ok(sock) = snapshot[idx].addr.parse::<SocketAddr>() {
-            if let Ok(mut up) = TcpStream::connect_timeout(&sock, Duration::from_secs(4)) {
+            if let Ok(mut up) = TcpStream::connect_timeout(&sock, Duration::from_millis(2500)) {
                 let _ = up.set_nodelay(true);
                 if up.write_all(req).is_ok() && up.flush().is_ok() {
                     if attempt > 0 {
                         relay_idx.store(idx, Ordering::Relaxed);
+                        notify_vpn_ui(hwnd_raw);
                     }
                     return Some(up);
                 }
             }
         }
     }
-    // All tried relays failed — trigger a fresh background discovery
-    spawn_relay_refresh(relays.clone(), relay_idx.clone(), refreshing.clone());
+    spawn_relay_refresh(hwnd_raw, relays.clone(), relay_idx.clone(), refreshing.clone());
     None
 }
 
@@ -433,6 +478,7 @@ fn read_http_headers(stream: &mut TcpStream) -> std::io::Result<Vec<u8>> {
 
 fn handle_client(
     mut client: TcpStream,
+    hwnd_raw: isize,
     config: &Arc<RwLock<VpnConfig>>,
     tunneled_count: &Arc<AtomicU64>,
     doh_cache: &Arc<RwLock<HashMap<String, (IpAddr, Instant)>>>,
@@ -469,7 +515,7 @@ fn handle_client(
 
             // Mode 1: Real Remote VPN Relay (auto-discovered & verified!)
             if cfg.mode == VpnMode::RemoteRelay {
-                if let Some(up) = connect_via_remote_relays(&req, relays, relay_idx, refreshing) {
+                if let Some(up) = connect_via_remote_relays(&req, hwnd_raw, relays, relay_idx, refreshing) {
                     relay_bidirectional(client, up, false);
                     return Ok(());
                 }
@@ -521,7 +567,7 @@ fn handle_client(
     if tunnel {
         tunneled_count.fetch_add(1, Ordering::Relaxed);
         if cfg.mode == VpnMode::RemoteRelay {
-            if let Some(up) = connect_via_remote_relays(&req, relays, relay_idx, refreshing) {
+            if let Some(up) = connect_via_remote_relays(&req, hwnd_raw, relays, relay_idx, refreshing) {
                 relay_bidirectional(client, up, false);
                 return Ok(());
             }
