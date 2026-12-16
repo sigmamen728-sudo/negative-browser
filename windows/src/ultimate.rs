@@ -98,13 +98,27 @@ impl Browser {
      if let Some(vpn) = &self.vpn {
          let mut parts = arg.splitn(4, '\t');
          let global_enabled = parts.next() == Some("1");
-         let mode = if parts.next() == Some("custom") { crate::vpn::VpnMode::CustomProxy } else { crate::vpn::VpnMode::SmartTunnel };
+         let mode = match parts.next() {
+             Some("custom") => crate::vpn::VpnMode::CustomProxy,
+             Some("smart") => crate::vpn::VpnMode::SmartTunnel,
+             _ => crate::vpn::VpnMode::RemoteRelay,
+         };
          let upstream = parts.next().unwrap_or("").trim().to_owned();
          let auto_sites = parts.next().unwrap_or("")
              .split(',')
              .filter_map(crate::vpn::normalize_domain)
              .collect();
          vpn.update_config(crate::vpn::VpnConfig { global_enabled, mode, upstream, auto_sites });
+     }
+ }
+ "vpn-rotate"=>{
+     if let Some(vpn) = &self.vpn {
+         vpn.rotate_relay();
+     }
+ }
+ "vpn-refresh"=>{
+     if let Some(vpn) = &self.vpn {
+         vpn.refresh_relays();
      }
  }
  "brave-act"=>{
