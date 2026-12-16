@@ -152,6 +152,8 @@ mod tests {
         assert_eq!(site_rules().len(), 2);
         grant_once("https://once.example", "mic");
         assert_eq!(decide("https://once.example", "mic"), Choice::Allow);
-        assert_eq!(decide("https://once.example", "mic"), Choice::Ask);
+        assert_eq!(decide("https://once.example", "mic"), Choice::Deny);
+        assert_eq!(normalize_origin("file:///C:/test.html"), None);
+        assert_eq!(normalize_origin("https://EXAMPLE.ORG:443/path"), Some("https://example.org".to_owned()));
     }
 }
