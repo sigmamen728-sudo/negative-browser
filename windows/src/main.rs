@@ -111,7 +111,7 @@ enum Event {
     Download(u32, ICoreWebView2DownloadOperation),
     DownloadPrompt(u32, String, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral),
     DownloadChosen(u64, Option<String>),
-    DownloadUpdated(usize),
+    DownloadUpdated(u64),
     StoreClick(u32, String, bool),
     Suspended(u32, bool),
     Failed(u32),
@@ -373,6 +373,7 @@ impl Browser {
 
     unsafe fn close(&mut self, index: usize) {
         if self.tools.locks.contains(&self.tabs[index].id){return;}
+        permissions::clear_tab(self.tabs[index].id);
         if self.permission_prompt.as_ref().is_some_and(|(id,_,_)| *id==self.tabs[index].id){
             self.answer_permission(permissions::state(permissions::Choice::Deny));
             self.ui.send("permission-answered");
@@ -1150,8 +1151,8 @@ impl Browser {
                     let _ = deferral.Complete();
                 }
             }
-            Event::DownloadUpdated(dl_idx) => {
-                let completed = self.publish_download_live(dl_idx);
+            Event::DownloadUpdated(dl_id) => {
+                let completed = self.publish_download_live(dl_id);
                 if completed && !self.ui.downloads_open() {
                     self.ui.open_downloads_popup();
                 }
@@ -1201,33 +1202,34 @@ impl Browser {
     }
 
     unsafe fn register_download(&mut self, tab_id: u32, operation: ICoreWebView2DownloadOperation) {
-        let dl_idx = self.tools.history.len();
+        self.next_dl_seq += 1;
+        let dl_id = self.next_dl_seq;
         let hwnd = self.ui.hwnd;
         let mut tok1 = 0;
         let on_bytes = webview2_com::BytesReceivedChangedEventHandler::create(Box::new(move |_, _| {
-            post(hwnd, Event::DownloadUpdated(dl_idx));
+            post(hwnd, Event::DownloadUpdated(dl_id));
             Ok(())
         }));
         let _ = operation.add_BytesReceivedChanged(&on_bytes, &mut tok1);
         let mut tok2 = 0;
         let on_state = webview2_com::StateChangedEventHandler::create(Box::new(move |_, _| {
-            post(hwnd, Event::DownloadUpdated(dl_idx));
+            post(hwnd, Event::DownloadUpdated(dl_id));
             Ok(())
         }));
         let _ = operation.add_StateChanged(&on_state, &mut tok2);
-        self.tools.history.push(operation.clone());
+        self.tools.history.push((dl_id, operation.clone()));
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.id == tab_id) {
             tab.downloads.retain(download_in_progress);
             tab.downloads.push(operation);
         }
-        let _ = self.publish_download_live(dl_idx);
+        let _ = self.publish_download_live(dl_id);
         self.ui.open_downloads_popup();
     }
 
     unsafe fn downloads_snapshot_json(&self) -> String {
         let mut out = String::from("[");
         let mut first = true;
-        for (i, d) in self.tools.history.iter().enumerate().rev().take(30) {
+        for (dl_id, d) in self.tools.history.iter().rev().take(30) {
             let mut raw_path = windows::core::PWSTR::null();
             let (mut bytes, mut total) = (0i64, 0i64);
             let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
@@ -1244,7 +1246,7 @@ impl Browser {
             let _ = write!(
                 out,
                 "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"canResume\":{},\"path\":{}}}",
-                i,
+                dl_id,
                 state.0,
                 bytes.max(0),
                 total.max(0),
@@ -1256,8 +1258,8 @@ impl Browser {
         out
     }
 
-    unsafe fn publish_download_live(&self, dl_idx: usize) -> bool {
-        let Some(d) = self.tools.history.get(dl_idx) else { return false };
+    unsafe fn publish_download_live(&self, dl_id: u64) -> bool {
+        let Some((_, d)) = self.tools.history.iter().find(|(id, _)| *id == dl_id) else { return false };
         let mut raw_path = windows::core::PWSTR::null();
         let (mut bytes, mut total) = (0i64, 0i64);
         let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
@@ -1270,7 +1272,7 @@ impl Browser {
         let path_str = webview2_com::take_pwstr(raw_path);
         let json = format!(
             "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"canResume\":{},\"path\":{}}}",
-            dl_idx,
+            dl_id,
             state.0,
             bytes.max(0),
             total.max(0),
