@@ -1,5 +1,6 @@
 *.rs linguist-detectable=true
 *.iss linguist-vendored linguist-detectable=false
 *.sh linguist-vendored linguist-detectable=false
+*.rc linguist-vendored linguist-detectable=false
 *.plist linguist-vendored linguist-detectable=false
 *.xml linguist-vendored linguist-detectable=false
