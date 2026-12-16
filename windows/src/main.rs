@@ -1391,7 +1391,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         if GetWindowRect(hwnd, &mut rect).is_ok() {
             let x = (lp.0 & 0xffff) as i16 as i32;
             let y = ((lp.0 >> 16) & 0xffff) as i16 as i32;
-            let border = (6 * GetDpiForWindow(hwnd).max(96) as i32) / 96;
+            let border = (8 * GetDpiForWindow(hwnd).max(96) as i32) / 96;
             let left = x < rect.left + border;
             let right = x >= rect.right - border;
             let top = y < rect.top + border;
