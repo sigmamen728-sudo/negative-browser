@@ -67,10 +67,38 @@ impl Ui {
  }
  pub unsafe fn close_menus(&mut self)->bool {
     use crate::extension_popup::Kind;
-    if matches!(self.extension_popup.kind,Kind::BrowserMenu|Kind::BookmarksOverflow|Kind::Downloads|Kind::TabMenu { .. })&&self.extension_popup.visible_or_loading(){
+    if matches!(self.extension_popup.kind,Kind::BrowserMenu|Kind::BookmarksOverflow|Kind::Downloads|Kind::Shields|Kind::Vpn|Kind::TabMenu { .. })&&self.extension_popup.visible_or_loading(){
         self.extension_popup.close();
         true
     }else{false}
+ }
+ pub unsafe fn shields_open(&self)->bool {
+    self.extension_popup.kind==crate::extension_popup::Kind::Shields&&self.extension_popup.visible_or_loading()
+ }
+ pub unsafe fn toggle_shields_popup(&mut self) {
+    use crate::extension_popup::Kind;
+    self.extension_action.close();
+    if self.extension_popup.kind==Kind::Shields&&self.close_menus(){return;}
+    if let Some(env)=&self.env {
+        match self.extension_popup.open(self.hwnd,env,self.shared,Kind::Shields) {
+            Ok(())=>self.send("shields-sync"),
+            Err(error)=>self.send(&format!("notice:Kalkanlar açılamadı. {error}")),
+        }
+    }
+ }
+ pub unsafe fn vpn_open(&self)->bool {
+    self.extension_popup.kind==crate::extension_popup::Kind::Vpn&&self.extension_popup.visible_or_loading()
+ }
+ pub unsafe fn toggle_vpn_popup(&mut self) {
+    use crate::extension_popup::Kind;
+    self.extension_action.close();
+    if self.extension_popup.kind==Kind::Vpn&&self.close_menus(){return;}
+    if let Some(env)=&self.env {
+        match self.extension_popup.open(self.hwnd,env,self.shared,Kind::Vpn) {
+            Ok(())=>self.send("vpn-sync"),
+            Err(error)=>self.send(&format!("notice:VPN penceresi açılamadı. {error}")),
+        }
+    }
  }
  pub unsafe fn downloads_open(&self)->bool {
     self.extension_popup.kind==crate::extension_popup::Kind::Downloads&&self.extension_popup.visible_or_loading()
@@ -139,7 +167,7 @@ impl Ui {
  }
  pub unsafe fn sync_popup(&self) {
     use crate::extension_popup::Kind;
-    self.send(match self.extension_popup.kind{Kind::Extensions=>"extpopup-sync",Kind::BrowserMenu=>"menu-sync",Kind::BookmarksOverflow=>"bookmarks-more-sync",Kind::Downloads=>"downloads-sync",Kind::Statistics=>"stats-sync",Kind::TabMenu { id, .. }=>{self.send(&format!("tab-menu-sync:{id}"));return;}});
+    self.send(match self.extension_popup.kind{Kind::Extensions=>"extpopup-sync",Kind::BrowserMenu=>"menu-sync",Kind::BookmarksOverflow=>"bookmarks-more-sync",Kind::Downloads=>"downloads-sync",Kind::Shields=>"shields-sync",Kind::Vpn=>"vpn-sync",Kind::Statistics=>"stats-sync",Kind::TabMenu { id, .. }=>{self.send(&format!("tab-menu-sync:{id}"));return;}});
  }
  pub unsafe fn send(&self,msg:&str){if let Some(c)=&self.shell{if let Ok(core)=c.CoreWebView2(){let wide:Vec<_>=msg.encode_utf16().chain(Some(0)).collect();let _=core.PostWebMessageAsString(PCWSTR(wide.as_ptr()));}}}
  pub unsafe fn focus_address(&self){if let Some(c)=&self.shell{let _=c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);}self.send("focus");}
