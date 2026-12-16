@@ -1414,6 +1414,18 @@ function paintTaskRows(){
         list.append(row);
     }
 }
+function publishDownloadsPopup(){
+    const items=window.NegativeDownloads?.items||[];
+    send('downloads-state '+JSON.stringify({
+        title:tr('İndirmeler','Downloads'),
+        language:cfg.language,
+        light:cfg.light,
+        accent:cfg.theme,
+        themePalette:activeThemePalette(),
+        uiStyle:cfg.uiStyle,
+        items
+    }));
+}
 function publishStatistics(){
     const active=current();
     const [id,flags='',title='',url='',,load='',epoch='']=active||[];
@@ -1434,12 +1446,12 @@ function publishStatistics(){
 $('#statisticsButton').onclick=()=>{statsRequest='';send('stats-open');};
 
 $('#extensionsButton').onclick=showExtensions;
-$('#downloadsButton').onclick=()=>show(names[3]);
+$('#downloadsButton').onclick=()=>{window.NegativeDownloads?.clearDone();send('downloads-open')};
 $('.deskbar button').onclick=exit;
 let dock=el('section','','toolshelf');$('main').append(dock);for(const [symbol,n] of [['⚙',names[9]],['★',names[7]],['◷',names[12]],['↧',names[3]]]){let b=btn('',()=>show(n),dock);b.append(el('i',symbol),el('span',localLabel(n),'dock-label'),el('small','↗'))}let clock=el('time');$('.hero').append(clock);function time(){clock.textContent=new Intl.DateTimeFormat(cfg.language,{hour:'2-digit',minute:'2-digit'}).format(new Date())}time();setInterval(()=>{if(!document.hidden&&!$('main').hidden)time()},60000);
 let gesture;document.addEventListener('pointerdown',e=>{if(e.altKey)gesture=[e.clientX,e.clientY]});document.addEventListener('pointerup',e=>{if(gesture){let dx=e.clientX-gesture[0];if(Math.abs(dx)>60)send(dx>0?'forward':'back');gesture=null}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!center.hidden)exit();if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key===','){e.preventDefault();show(names[9]);return}if(e.ctrlKey&&!e.altKey&&e.shiftKey&&e.key.toLowerCase()==='e'){e.preventDefault();send(document.body.classList.contains('editor-open')?'editor-close':'editor-open');return}if(e.ctrlKey&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();send('find-page')}if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();show(names[1])}if(e.altKey&&cfg.keys[e.key.toLowerCase()]){e.preventDefault();actions[cfg.keys[e.key.toLowerCase()]]?.()}});
-chrome.webview.addEventListener('message',({data})=>{if(data.startsWith('download-live:')){window.NegativeDownloads?.onUpdate(data.slice(14));return}if(data.startsWith('update-available:')){window.NegativeUpdater?.onAvailable(data.slice(17));return}if(data.startsWith('update-status:')){window.NegativeUpdater?.onStatus(data.slice(14));return}if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
+chrome.webview.addEventListener('message',({data})=>{if(data.startsWith('download-live:')){window.NegativeDownloads?.onUpdate(data.slice(14));return}if(data.startsWith('downloads-list:')){window.NegativeDownloads?.onList(data.slice(15));publishDownloadsPopup();return}if(data.startsWith('update-available:')){window.NegativeUpdater?.onAvailable(data.slice(17));return}if(data.startsWith('update-status:')){window.NegativeUpdater?.onStatus(data.slice(14));return}if(data==='editor-opened'){window.NegativeVisualEditor?.setOpen(true);return}if(data==='editor-closed'){window.NegativeVisualEditor?.setOpen(false);return}if(data.startsWith('editor-state:')){window.NegativeVisualEditor?.onState(data.slice(13));return}if(data.startsWith('wp-search-res:')){window.NegativeVisualEditor?.onWpSearch(data.slice(14));return}if(data.startsWith('host-state:')){paintSiteHost(data.slice(11));return}
 if(data.startsWith('import-browsers:')){
     try{detectedBrowsers=JSON.parse(data.slice(16));}catch{detectedBrowsers=[];}
     if(!center.hidden&&view===names[9])render();
@@ -1502,6 +1514,7 @@ if(data==='stats-sync'){publishStatistics();return}
 if(data.startsWith('tab-menu-sync:')){publishTabMenu(data.slice(14));return}
 if(data==='menu-sync'){publishBrowserMenu();return}
 if(data==='bookmarks-more-sync'){publishBookmarksMenu();return}
+if(data==='downloads-sync'){publishDownloadsPopup();return}
 if(data.startsWith('menu-select:')){menuActions[Number(data.slice(12))]?.();return}
 if(data.startsWith('memory:')){updateRam(data);return}if(data==='tab-search'){show(names[0]);return}if(data==='show-history'){show(names[12]);return}if(data==='show-downloads'){show(names[3]);return}if(data==='palette'){show(names[1]);return}if(data.startsWith('userkey:')){actions[cfg.keys[data.slice(8)]]?.();return}if(handleExtensionMessage(data))return;if(data.startsWith('notice:')){toast(I18n.message(cfg.language,data.slice(7)));return}if(data.startsWith('prefs:')){if(ready)return;try{Object.assign(cfg,JSON.parse(data.slice(6)))}catch{}previous=cfg.previous.slice();ready=true;cfg.language=I18n.valid(cfg.language);if(cfg.privateWindow){const privateLabel=el('span',tr('Gizli pencere'),'private-label');$('header').prepend(privateLabel);}if(BRAND==='NEGATIVE'&&cfg.theme==='#bbaaff')cfg.theme=ACCENT;send("bindings "+Object.keys(cfg.keys).join(""));apply();paintTabGroups();scheduleExtensions();if(!cfg.onboarded&&current()&&!current()[3])startFirstRun();showLaunchIntro();if(!cfg.privateWindow&&cfg.keepSession&&!cfg.start){
     const fallback=Array.isArray(previous)?previous.filter(isSessionAddress).at(-1):'';
@@ -2273,7 +2286,7 @@ body[data-style=liquid] button:hover,body[data-style=liquid] button:focus-visibl
 body[data-style=liquid].light button:hover,body[data-style=liquid].light button:focus-visible{background:rgba(0,0,0,.07)!important}
 body[data-style=liquid] .stats-metric,body[data-style=liquid] .notice{border-radius:14px;background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.14)!important}
 </style>
-<header><h1 id="title">Eklentiler</h1><button id="close" aria-label="Kapat">×</button></header>
+<style>.downloads-popup #list{display:grid;gap:8px;padding:6px 4px}.dl-empty{padding:28px 14px;text-align:center;color:var(--p-muted,#a8a0b5);font-size:13px}.dl-card{display:grid;gap:7px;padding:10px 11px;border-radius:12px;background:var(--p-entry,rgba(255,255,255,.06));border:1px solid var(--p-border,rgba(255,255,255,.12))}body[data-style=liquid] .dl-card{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.16)!important}.dl-row{display:flex;align-items:center;gap:9px;min-width:0}.dl-badge{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.03em;background:color-mix(in srgb,var(--p-accent,#ff6073) 20%,transparent);color:var(--p-accent,#ff6073);border:1px solid color-mix(in srgb,var(--p-accent,#ff6073) 38%,transparent)}.dl-badge.done{background:rgba(16,185,129,.18);color:#10b981;border-color:rgba(16,185,129,.42)}.dl-badge.err{background:rgba(244,63,94,.18);color:#fb7185;border-color:rgba(244,63,94,.4)}.dl-info{flex:1;min-width:0;display:grid;gap:2px}.dl-name{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dl-sub{font-size:11px;color:var(--p-muted,#b4abc2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.dl-sub.done{color:#10b981;font-weight:600}.dl-sub.err{color:#fb7185}.dl-bar{height:5px;border-radius:999px;background:rgba(128,128,148,.22);overflow:hidden}.dl-fill{height:100%;border-radius:999px;background:var(--p-accent,#ff6073);transition:width .18s linear}.dl-fill.done{background:#10b981;width:100%!important}.dl-fill.indet{width:40%!important;animation:dlIndet 1.2s ease-in-out infinite}@keyframes dlIndet{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}.dl-acts{display:flex;gap:6px;flex-wrap:wrap}.dl-acts button{padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:600;border:1px solid var(--p-border,rgba(255,255,255,.15));background:rgba(255,255,255,.06);color:inherit;cursor:pointer}.dl-acts button.primary{background:var(--p-accent,#ff6073);color:var(--p-accent-text,#111);border-color:transparent}.dl-foot{width:100%;justify-content:center;padding:8px 10px!important;font-weight:600}</style><header><h1 id="title">Eklentiler</h1><button id="close" aria-label="Kapat">×</button></header>
 <main><div id="notice"></div><div id="list"></div></main>
 <footer><button id="store">Chrome Web Mağazası</button><button id="manage">Yönet</button></footer>
 __LOCALIZATION__<script>
@@ -2472,6 +2485,100 @@ function renderStatistics(stats){
     }
 }
 
+function renderDownloads(data){
+    const language=I18n.valid(data.language||'tr');
+    const trp=(trText,enText)=>language==='tr'?trText:enText;
+    document.documentElement.lang=language;
+    document.body.className='downloads-popup';
+    document.body.classList.toggle('light',Boolean(data.light));
+    applyPopupTheme(data);
+    if(data.accent)document.body.style.setProperty('--p-accent',data.accent);
+    $('title').textContent=data.title||trp('İndirmeler','Downloads');
+    $('close').setAttribute('aria-label',trp('Kapat','Close'));
+    $('notice').replaceChildren();
+    const list=$('list');
+    list.replaceChildren();
+    const items=Array.isArray(data.items)?data.items:[];
+    const fmt=b=>{
+        const n=Number(b)||0;
+        if(n<1024)return n+' B';
+        if(n<1048576)return (n/1024).toFixed(1)+' KB';
+        if(n<1073741824)return (n/1048576).toFixed(2)+' MB';
+        return (n/1073741824).toFixed(2)+' GB';
+    };
+    const badgeOf=name=>{
+        const ext=(name.split('.').pop()||'').toUpperCase();
+        if(['EXE','MSI','DMG','APP'].includes(ext))return ext;
+        if(['ZIP','RAR','7Z','TAR','GZ'].includes(ext))return ext;
+        if(['PNG','JPG','JPEG','WEBP','GIF','SVG'].includes(ext))return 'IMG';
+        if(['MP4','MKV','WEBM','MOV','AVI'].includes(ext))return 'VID';
+        if(['MP3','WAV','FLAC','OGG'].includes(ext))return 'AUD';
+        if(ext==='PDF')return 'PDF';
+        return ext.length>=2&&ext.length<=4?ext:'FILE';
+    };
+    if(!items.length){
+        list.append(element('div',trp('Henüz indirilen bir dosya yok.','No downloads in this session yet.'),'dl-empty'));
+    }else{
+        for(const d of items){
+            const card=element('div','','dl-card');
+            const name=(d.path||'').split(/[\\/]/).pop()||trp('İndirilen dosya','Downloaded file');
+            const row=element('div','','dl-row');
+            const bClass='dl-badge'+(d.state===2?' done':d.state===1?' err':'');
+            row.append(element('div',badgeOf(name),bClass));
+            const info=element('div','','dl-info');
+            const nm=element('div',name,'dl-name');nm.title=d.path||name;
+            info.append(nm);
+            const pct=d.total>0?Math.min(100,Math.round((d.bytes/d.total)*100)):0;
+            let subText='',subCls='dl-sub';
+            if(d.state===0){
+                const spd=d.bps>1024?(' · '+fmt(d.bps)+'/sn'):'';
+                let eta='';
+                if(d.bps>1024&&d.total>d.bytes){
+                    const sec=Math.max(1,Math.round((d.total-d.bytes)/d.bps));
+                    eta=sec<60?(' · ~'+sec+(language==='tr'?' sn':'s')):(' · ~'+Math.ceil(sec/60)+(language==='tr'?' dk':'m'));
+                }
+                subText=fmt(d.bytes)+(d.total>0?(' / '+fmt(d.total)+' ('+pct+'%)'):'')+spd+eta;
+            }else if(d.state===2){
+                subCls='dl-sub done';
+                subText='✓ '+trp('Tamamlandı','Completed')+' · '+fmt(d.bytes||d.total);
+            }else{
+                subCls='dl-sub err';
+                subText=trp('İptal edildi veya kesildi','Cancelled or interrupted');
+            }
+            info.append(element('div',subText,subCls));
+            row.append(info);
+            card.append(row);
+            if(d.state===0){
+                const bar=element('div','','dl-bar');
+                const fill=element('div','','dl-fill'+(d.total>0?'':' indet'));
+                if(d.total>0)fill.style.width=pct+'%';
+                bar.append(fill);
+                card.append(bar);
+            }
+            const acts=element('div','','dl-acts');
+            if(d.state===0){
+                const pBtn=element('button',trp('Duraklat','Pause'));pBtn.onclick=()=>send('pause '+d.id);
+                const cBtn=element('button',trp('İptal','Cancel'));cBtn.onclick=()=>send('cancel '+d.id);
+                acts.append(pBtn,cBtn);
+            }else if(d.state===2){
+                const oBtn=element('button',trp('Dosyayı Aç','Open File'),'primary');oBtn.onclick=()=>{send('dl-open '+d.id);send('extpopup-close')};
+                const fBtn=element('button',trp('Klasörde Göster','Show in Folder'));fBtn.onclick=()=>{send('dl-reveal '+d.id);send('extpopup-close')};
+                acts.append(oBtn,fBtn);
+            }else if(d.canResume){
+                const rBtn=element('button',trp('Sürdür','Resume'),'primary');rBtn.onclick=()=>send('resume '+d.id);
+                acts.append(rBtn);
+            }
+            if(acts.childNodes.length)card.append(acts);
+            list.append(card);
+        }
+    }
+    const footer=document.querySelector('footer');
+    footer.hidden=false;
+    const allBtn=element('button',trp('Tüm İndirmeler (Ctrl+J)','All Downloads (Ctrl+J)'),'dl-foot');
+    allBtn.onclick=()=>send('downloads-all');
+    footer.replaceChildren(allBtn);
+}
+
 $('close').onclick=()=>send('extpopup-close');
 $('manage').onclick=()=>send('extpopup-manage');
 $('store').onclick=()=>{send('extpopup-close');send('open https://chromewebstore.google.com/')};
@@ -2481,6 +2588,8 @@ chrome.webview.addEventListener('message',({data})=>{
         try{renderBrowserMenu(JSON.parse(data.slice(11)))}catch{}
     }else if(data.startsWith('tab-menu-state ')){
         try{renderBrowserMenu(JSON.parse(data.slice(15)),true)}catch{}
+    }else if(data.startsWith('downloads-state ')){
+        try{renderDownloads(JSON.parse(data.slice(16)))}catch{}
     }else if(data.startsWith('stats-state ')){
         try{renderStatistics(JSON.parse(data.slice(12)))}catch{}
     }else if(data.startsWith('extpopup-state ')){
