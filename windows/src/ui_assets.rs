@@ -85,7 +85,7 @@ pub const ULTIMATE_HTML: &str = r####"<style>
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[],vpnGlobal:false,vpnMode:'smart',vpnUpstream:'',vpnAutoSites:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[],vpnGlobal:false,vpnMode:'relay',vpnUpstream:'',vpnAutoSites:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -1449,7 +1449,7 @@ $('#extensionsButton').onclick=showExtensions;
 $('#downloadsButton').onclick=()=>{window.NegativeDownloads?.clearDone();send('downloads-open')};
 $('#shieldsButton').onclick=()=>send('shields-open');
 $('#vpnButton').onclick=()=>send('vpn-open');
-let blockedTotal=0,vpnStateCode='0',vpnTunneled=0;
+let blockedTotal=0,vpnStateCode='0',vpnTunneled=0,vpnServer='';
 function normDomain(raw){
     let s=String(raw||'').trim().toLowerCase().replace(/^https?:\/\//,'').split('/')[0].split(':')[0].replace(/^\*\./,'').replace(/^www\./,'').replace(/^\.+|\.+$/g,'');
     return (s&&s.includes('.')&&/^[a-z0-9.-]+$/.test(s))?s:'';
@@ -1459,7 +1459,7 @@ function syncBraveState(){
     send('shields-disabled '+dis.join(','));
     send('fingerprint '+(cfg.fingerprintShield===false?'0':'1'));
     const sites=Array.isArray(cfg.vpnAutoSites)?cfg.vpnAutoSites:[];
-    send('vpn-config '+(cfg.vpnGlobal?'1':'0')+'\t'+(cfg.vpnMode==='custom'?'custom':'smart')+'\t'+(cfg.vpnUpstream||'')+'\t'+sites.join(','));
+    send('vpn-config '+(cfg.vpnGlobal?'1':'0')+'\t'+(cfg.vpnMode==='custom'?'custom':cfg.vpnMode==='smart'?'smart':'relay')+'\t'+(cfg.vpnUpstream||'')+'\t'+sites.join(','));
     paintBraveToolbar();
 }
 function paintBraveToolbar(){
@@ -1500,10 +1500,10 @@ function publishVpnPopup(){
     const sites=Array.isArray(cfg.vpnAutoSites)?cfg.vpnAutoSites:[];
     send('vpn-state '+JSON.stringify({
         language:cfg.language,light:cfg.light,accent:cfg.theme,themePalette:activeThemePalette(),uiStyle:cfg.uiStyle,
-        host:h,global:Boolean(cfg.vpnGlobal),mode:cfg.vpnMode==='custom'?'custom':'smart',
+        host:h,global:Boolean(cfg.vpnGlobal),mode:cfg.vpnMode==='custom'?'custom':cfg.vpnMode==='smart'?'smart':'relay',
         upstream:cfg.vpnUpstream||'',autoSites:sites,
         autoActive:Boolean(h&&sites.some(s=>h===s||h.endsWith('.'+s))),
-        tunneled:vpnTunneled
+        tunneled:vpnTunneled,server:vpnServer
     }));
 }
 function handleBraveAction(raw){
@@ -1535,7 +1535,11 @@ function handleBraveAction(raw){
         cfg.vpnAutoSites=(cfg.vpnAutoSites||[]).filter(x=>x!==d);
         syncBraveState();save();publishVpnPopup();
     }else if(cmd==='vpn-mode'){
-        cfg.vpnMode=arg==='custom'?'custom':'smart';syncBraveState();save();publishVpnPopup();
+        cfg.vpnMode=arg==='custom'?'custom':arg==='smart'?'smart':'relay';syncBraveState();save();publishVpnPopup();
+    }else if(cmd==='vpn-rotate'){
+        send('vpn-rotate');setTimeout(publishVpnPopup,180);
+    }else if(cmd==='vpn-refresh'){
+        send('vpn-refresh');setTimeout(publishVpnPopup,1500);
     }else if(cmd==='vpn-upstream'){
         cfg.vpnUpstream=arg;syncBraveState();save();publishVpnPopup();
     }
@@ -1617,7 +1621,7 @@ if(data.startsWith('memory:')){updateRam(data);return}if(data==='tab-search'){sh
     const fallback=Array.isArray(previous)?previous.filter(isSessionAddress).at(-1):'';
     send('session-restore '+(fallback||''));
 }else if(cfg.start&&rows.length===1&&!current()?.[3])send('go '+cfg.start);return}
-if(data.startsWith('home=')){let p=new URLSearchParams(data);const newLoads=p.getAll('load').map(item=>item.split('\t'));failedLoads=Number(p.get('failed')||0);blockedTotal=Number(p.get('blocked')||0);vpnStateCode=p.get('vpn')||'0';vpnTunneled=Number(p.get('vpn_count')||0);paintBraveToolbar();
+if(data.startsWith('home=')){let p=new URLSearchParams(data);const newLoads=p.getAll('load').map(item=>item.split('\t'));failedLoads=Number(p.get('failed')||0);blockedTotal=Number(p.get('blocked')||0);vpnStateCode=p.get('vpn')||'0';vpnTunneled=Number(p.get('vpn_count')||0);vpnServer=p.get('vpn_server')||'';paintBraveToolbar();
 recentLoads=newLoads;if(p.get('stats')!==statistics)paintStats(p.get('stats'));let urls=rows.map(t=>t[3]).filter(isSessionAddress);if(ready&&cfg.keepSession&&urls.length&&JSON.stringify(urls)!==sessionKey){sessionKey=JSON.stringify(urls);cfg.previous=urls;clearTimeout(timer);timer=setTimeout(save,250)}let a=current();
 const isSettingsTab=Boolean(a?.[3]?.startsWith('negative://settings'));
 if(isSettingsTab){
@@ -2397,7 +2401,7 @@ body[data-style=liquid] .stats-metric,body[data-style=liquid] .notice{border-rad
 </style>
 <style>.downloads-popup #list{display:grid;gap:8px;padding:6px 4px}.dl-empty{padding:28px 14px;text-align:center;color:var(--p-muted,#a8a0b5);font-size:13px}.dl-card{display:grid;gap:7px;padding:10px 11px;border-radius:12px;background:var(--p-entry,rgba(255,255,255,.06));border:1px solid var(--p-border,rgba(255,255,255,.12))}body[data-style=liquid] .dl-card{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.16)!important}.dl-row{display:flex;align-items:center;gap:9px;min-width:0}.dl-badge{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;letter-spacing:.03em;background:color-mix(in srgb,var(--p-accent,#ff6073) 20%,transparent);color:var(--p-accent,#ff6073);border:1px solid color-mix(in srgb,var(--p-accent,#ff6073) 38%,transparent)}.dl-badge.done{background:rgba(16,185,129,.18);color:#10b981;border-color:rgba(16,185,129,.42)}.dl-badge.err{background:rgba(244,63,94,.18);color:#fb7185;border-color:rgba(244,63,94,.4)}.dl-info{flex:1;min-width:0;display:grid;gap:2px}.dl-name{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dl-sub{font-size:11px;color:var(--p-muted,#b4abc2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.dl-sub.done{color:#10b981;font-weight:600}.dl-sub.err{color:#fb7185}.dl-bar{height:5px;border-radius:999px;background:rgba(128,128,148,.22);overflow:hidden}.dl-fill{height:100%;border-radius:999px;background:var(--p-accent,#ff6073);transition:width .18s linear}.dl-fill.done{background:#10b981;width:100%!important}.dl-fill.indet{width:40%!important;animation:dlIndet 1.2s ease-in-out infinite}@keyframes dlIndet{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}.dl-acts{display:flex;gap:6px;flex-wrap:wrap}.dl-acts button{padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:600;border:1px solid var(--p-border,rgba(255,255,255,.15));background:rgba(255,255,255,.06);color:inherit;cursor:pointer}.dl-acts button.primary{background:var(--p-accent,#ff6073);color:var(--p-accent-text,#111);border-color:transparent}.dl-foot{width:100%;justify-content:center;padding:8px 10px!important;font-weight:600}.sh-hero,.vpn-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:14px;background:var(--p-entry,rgba(255,255,255,.06));border:1px solid var(--p-border,rgba(255,255,255,.12));margin-bottom:8px}.sh-big{font-size:24px;font-weight:800;color:var(--p-accent,#ff6073);line-height:1}.sh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:11px;background:var(--p-entry,rgba(255,255,255,.05));border:1px solid var(--p-border,rgba(255,255,255,.1));margin-bottom:6px;font-size:12.5px}.sh-tog{padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid var(--p-border,rgba(255,255,255,.18));background:rgba(255,255,255,.06);color:inherit;cursor:pointer}.sh-tog.on{background:#10b981;color:#041b12;border-color:#10b981}.vpn-pill{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid var(--p-border,rgba(255,255,255,.2));background:rgba(255,255,255,.07);color:inherit;cursor:pointer}.vpn-pill.on{background:#10b981;color:#041b12;border-color:#10b981;box-shadow:0 0 16px rgba(16,185,129,.35)}.vpn-add{display:flex;gap:6px;margin:6px 0 8px}.vpn-add input,.vpn-up input{flex:1;min-width:0;padding:7px 10px;border-radius:9px;border:1px solid var(--p-border,rgba(255,255,255,.18));background:rgba(0,0,0,.22);color:inherit;font-size:12px;outline:0}.vpn-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.vpn-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:11.5px;background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.35)}.vpn-chip button{padding:0 2px;font-size:13px;color:inherit;background:none;border:0;cursor:pointer}.vpn-quick{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.vpn-quick button{padding:3px 8px;border-radius:999px;font-size:11px;border:1px dashed var(--p-border,rgba(255,255,255,.2));background:transparent;color:var(--p-muted,#aaa);cursor:pointer}.vpn-sec{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--p-muted,#a8a0b5);margin:10px 2px 4px}</style><header><h1 id="title">Eklentiler</h1><button id="close" aria-label="Kapat">×</button></header>
 <main><div id="notice"></div><div id="list"></div></main>
-<footer><button id="store">Chrome Web Mağazası</button><button id="manage">Yönet</button></footer>
+<footer><div id="extFoot" style="display:flex;justify-content:space-between;gap:8px;width:100%"><button id="store">Chrome Web Mağazası</button><button id="manage">Yönet</button></div><div id="customFoot" style="width:100%" hidden></div></footer>
 __LOCALIZATION__<script>
 const $=id=>document.getElementById(id);const element=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text!==undefined&&text!==null&&text!=='')n.textContent=text;if(cls)n.className=cls;return n};
 const send=message=>chrome.webview.postMessage(message);
@@ -2430,7 +2434,8 @@ function applyPopupTheme(payload){
     }
 }
 
-function render(){
+function setPopupFooter(customNode){const footer=document.querySelector('footer'),ef=$('extFoot'),cf=$('customFoot');if(!footer||!ef||!cf)return;if(customNode==='ext'){footer.hidden=false;ef.style.display='flex';cf.hidden=true;}else if(customNode){footer.hidden=false;ef.style.display='none';cf.hidden=false;cf.replaceChildren(customNode);}else{footer.hidden=true;ef.style.display='none';cf.hidden=true;}}
+function render(){setPopupFooter('ext');
     document.documentElement.lang=I18n.valid(state.language);
     document.body.classList.remove('browser-menu','statistics-popup','light');
     applyPopupTheme(state);
@@ -2681,11 +2686,9 @@ function renderDownloads(data){
             list.append(card);
         }
     }
-    const footer=document.querySelector('footer');
-    footer.hidden=false;
     const allBtn=element('button',trp('Tüm İndirmeler (Ctrl+J)','All Downloads (Ctrl+J)'),'dl-foot');
     allBtn.onclick=()=>send('downloads-all');
-    footer.replaceChildren(allBtn);
+    setPopupFooter(allBtn);
 }
 
 function renderShields(data){
@@ -2725,10 +2728,9 @@ function renderShields(data){
     addToggle(trp('İzleyici engelleme','Block trackers'),data.blockTrackers,'shield-trackers');
     addToggle(trp('Parmak izi koruması','Fingerprint protection'),data.fingerprint,'shield-fp');
     addToggle(trp('HTTPS yükseltme','Upgrade to HTTPS'),data.httpsOnly,'shield-https');
-    const footer=document.querySelector('footer');footer.hidden=false;
     const rd=element('button',trp('Okuma Modu (Speedreader)','Reader Mode (Speedreader)'),'dl-foot');
     rd.onclick=()=>send('brave-act shield-reader');
-    footer.replaceChildren(rd);
+    setPopupFooter(rd);
 }
 
 function renderVpn(data){
@@ -2801,13 +2803,24 @@ function renderVpn(data){
     }
     if(quick.childNodes.length)list.append(quick);
 
-    list.append(element('div',trp('Tünel Modu','Tunnel Mode'),'vpn-sec'));
+    list.append(element('div',trp('Sunucu & Tünel Modu','Server & Tunnel Mode'),'vpn-sec'));
+    const modeLabel=data.mode==='custom'?trp('Özel Proxy / WARP','Custom Proxy / WARP'):data.mode==='smart'?trp('Akıllı Tünel (DoH + DPI)','Smart Tunnel (DoH + DPI)'):trp('Gerçek VPN (Otomatik Sunucu)','Real VPN (Auto Server)');
+    const nextMode=data.mode==='relay'?'smart':data.mode==='smart'?'custom':'relay';
     const modeRow=element('div','','sh-row');
-    modeRow.append(element('span',data.mode==='custom'?trp('Özel Proxy / WARP','Custom Proxy / WARP'):trp('Akıllı Tünel (DoH + DPI Bypass)','Smart Tunnel (DoH + DPI Bypass)')));
-    const mb=element('button',trp('Değiştir','Switch'),'sh-tog'+(data.mode==='smart'?' on':''));
-    mb.onclick=()=>send('brave-act vpn-mode '+(data.mode==='custom'?'smart':'custom'));
+    modeRow.append(element('span',modeLabel));
+    const mb=element('button',trp('Değiştir','Switch'),'sh-tog'+(data.mode==='relay'?' on':''));
+    mb.onclick=()=>send('brave-act vpn-mode '+nextMode);
     modeRow.append(mb);
     list.append(modeRow);
+
+    if(data.mode==='relay'){
+        const srvRow=element('div','','sh-row');
+        srvRow.append(element('span',data.server?('🌐 '+data.server):trp('Sunucu aranıyor...','Finding fastest server...')));
+        const rot=element('button',trp('Değiştir','Switch'),'sh-tog');
+        rot.onclick=()=>send('brave-act vpn-rotate');
+        srvRow.append(rot);
+        list.append(srvRow);
+    }
 
     if(data.mode==='custom'){
         const upRow=element('div','','vpn-add vpn-up');
@@ -2820,7 +2833,7 @@ function renderVpn(data){
         list.append(upRow);
     }
 
-    const footer=document.querySelector('footer');footer.hidden=true;
+    setPopupFooter(null);
 }
 
 $('close').onclick=()=>send('extpopup-close');
