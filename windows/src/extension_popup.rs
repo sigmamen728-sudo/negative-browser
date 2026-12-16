@@ -17,6 +17,8 @@ pub enum Kind {
     BrowserMenu,
     BookmarksOverflow,
     Downloads,
+    Shields,
+    Vpn,
     Statistics,
     TabMenu { id: u32, x: u32 },
 }
@@ -130,6 +132,8 @@ impl ExtensionPopup {
             Kind::BrowserMenu=>(286,440),
             Kind::BookmarksOverflow=>(310,388),
             Kind::Downloads=>(372,410),
+            Kind::Shields=>(340,415),
+            Kind::Vpn=>(372,470),
             Kind::Statistics=>(350,415),
             Kind::TabMenu { .. }=>(250,232),
         };
@@ -142,6 +146,8 @@ impl ExtensionPopup {
         let right = match self.kind {
             Kind::Statistics => 47 * scale / 96,
             Kind::Downloads => 92 * scale / 96,
+            Kind::Vpn => 130 * scale / 96,
+            Kind::Shields => 176 * scale / 96,
             _ => 8,
         };
         let width = (width * scale / 96).min(client.right.saturating_sub(right+4)).max(1);
