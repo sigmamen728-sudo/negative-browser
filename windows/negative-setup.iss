@@ -1,15 +1,15 @@
 [Setup]
 AppId={{8F4E2D1A-9B73-4C5E-A210-7E3F19C8B401}
 AppName=NEGATIVE
-AppVersion=1.1.0
-AppVerName=NEGATIVE v1.1.0 (100% Pure Rust)
+AppVersion=1.1.1
+AppVerName=NEGATIVE v1.1.1 (Bug Fixes)
 AppPublisher=NEGATIVE
 DefaultDirName={localappdata}\Programs\NEGATIVE
 DefaultGroupName=NEGATIVE
 PrivilegesRequired=lowest
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=C:\Users\Ali\Downloads
-OutputBaseFilename=NEGATIVE-v1.1.0-PureRust-Setup
+OutputBaseFilename=NEGATIVE-v1.1.1-BugFixes-Setup
 SetupIconFile=negative.ico
 UninstallDisplayIcon={app}\NEGATIVE.exe
 Compression=lzma2/ultra64
