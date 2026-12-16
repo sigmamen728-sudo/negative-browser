@@ -1,7 +1,7 @@
 //! Embedded UI templates, localization strings, and brand assets compiled directly into Rust.
 
 pub const SHELL_HTML: &str = r####"<!doctype html><html lang=tr><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; worker-src blob:"><style>*{box-sizing:border-box}body{margin:0;color:#edeaf6;background:#101017;font:14px 'Segoe UI Variable','Segoe UI',sans-serif}button,input,select{font:inherit;color:inherit}button{border:0;background:none;border-radius:9px;cursor:pointer}button:hover{background:#393743}header,nav{display:flex;align-items:center;padding:0 12px;gap:6px}header{height:44px;background:#19181f}nav{height:52px;background:#24232c;border-bottom:1px solid #393842}nav button,#add{width:34px;height:34px;font-size:20px}#tabs{display:flex;gap:4px;overflow:auto;scrollbar-width:none}.tab{display:flex;align-items:center;gap:8px;height:32px;min-width:72px;max-width:188px;padding:0 10px;color:#b9b5c9;animation:enter .18s;transition:background .15s,opacity .12s;position:relative}.tab.active{background:#393742;color:white}.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tab i{color:#b0a1fa;font-style:normal}.tab b{opacity:0;margin-left:auto}.tab:hover b,.tab:focus-visible b{opacity:1}.loading:after{content:'';position:absolute;bottom:0;width:25%;height:2px;background:#ae9eff;animation:load .8s infinite alternate}@keyframes load{from{left:10%}to{left:64%}}@keyframes enter{from{transform:translateY(6px);opacity:0}}.wake{animation:enter .3s}#add{display:inline-flex;align-items:center;justify-content:center;padding:0;transition:transform .22s cubic-bezier(.22,1.4,.36,1),background .18s,color .18s}#add:hover{transform:scale(1.12)}#add:active{transform:scale(.93)}form{display:flex;align-items:center;gap:12px;background:#17161e;border:1px solid #464250;border-radius:13px;padding:0 14px}.addr{flex:1;height:36px}.addr:focus-within,.search:focus-within{border-color:#ab9bec}input{flex:1;min-width:0;border:0;background:none;outline:0}main{height:calc(100vh - 96px);overflow:auto;padding:clamp(24px,5vw,70px) 7vw;background:radial-gradient(ellipse at 85% 0%,#27243755,transparent 65%),#111117}.brand{letter-spacing:.3em;font-weight:650;font-size:12px;color:#c8c3d9}.hero{isolation:isolate;position:relative;overflow:hidden;margin:22px 0 30px;padding:clamp(35px,5vw,78px);border-radius:24px;border:1px solid #45404f;background:linear-gradient(115deg,#25222e,#272636 72%,#302840);box-shadow:0 16px 40px #0003}h1{font-size:clamp(40px,5vw,76px);font-weight:520;letter-spacing:-.065em;margin:12px 0 32px}.date{color:#c1bbcf}.search{height:53px;width:min(72%,480px);background:#15141ce8}.search button{font-size:20px}.art{z-index:-1;position:absolute;right:0;top:0;width:41%;height:100%;transform:rotate(-26deg)}.art i{position:absolute;width:65%;height:75%;border:2px solid;border-color:#c9b7fa #8495da #525a92 #ad95da;border-radius:41%;transform:translate(calc(var(--n)*3px),calc(var(--n)*2px)) skewY(-13deg)}h2{font-size:14px;font-weight:550;color:#bcb7cb}.links{display:flex;gap:9px;flex-wrap:wrap}.links button{background:#24232b;border:1px solid #35343f;padding:13px 20px}.links button:hover{background:#322f3c}.panel{position:fixed;z-index:3;background:#25242e;border:1px solid #494651;box-shadow:0 14px 42px #0007;padding:8px;border-radius:14px;width:234px}.panel button,.panel label{display:block;width:100%;padding:9px;text-align:left}.panel select{background:#191820;color:#ddd;border:0;border-radius:5px;padding:4px}.panel button:disabled{opacity:.35}@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}</style>
-<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span>◎</span><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=vpnButton title="NEGATIVE VPN" aria-label="NEGATIVE VPN"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg><span class="vpn-dot"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
+<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span>◎</span><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
 <div id=bookmarks><button id=saveSite title="Kısayol kaydet">☆</button><div id=bookmarkItems></div><button id=bookmarksMore title="Diğer yer işaretleri" aria-label="Diğer yer işaretleri" hidden>»</button></div><div id=bookmarksOverflow hidden></div><main><div class=brand>NEGATIVE</div><section class=hero><div class=date></div><h1>Yeni sekme</h1><form class=search><input placeholder="Web’de ara"><button title=Ara>↗</button></form><div class=art></div></section><h2>Hızlı erişim</h2><div class=links></div></main><aside class=panel hidden></aside>__LOCALIZATION__<script>
 const $=x=>document.querySelector(x),send=x=>chrome.webview.postMessage(x),panel=$('aside'),tabs=$('#tabs');let rows=[],drag,activeTab,activeUrl;
 const address=$('#address'),homeSearch=$('.search input'),drafts=new Map(),searchDrafts=new Map();
@@ -85,7 +85,7 @@ pub const ULTIMATE_HTML: &str = r####"<style>
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[],vpnGlobal:false,vpnMode:'relay',vpnUpstream:'',vpnAutoSites:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -1448,22 +1448,15 @@ $('#statisticsButton').onclick=()=>{statsRequest='';send('stats-open');};
 $('#extensionsButton').onclick=showExtensions;
 $('#downloadsButton').onclick=()=>{window.NegativeDownloads?.clearDone();send('downloads-open')};
 $('#shieldsButton').onclick=()=>send('shields-open');
-$('#vpnButton').onclick=()=>send('vpn-open');
-let blockedTotal=0,vpnStateCode='0',vpnTunneled=0,vpnServer='';
-function normDomain(raw){
-    let s=String(raw||'').trim().toLowerCase().replace(/^https?:\/\//,'').split('/')[0].split(':')[0].replace(/^\*\./,'').replace(/^www\./,'').replace(/^\.+|\.+$/g,'');
-    return (s&&s.includes('.')&&/^[a-z0-9.-]+$/.test(s))?s:'';
-}
+let blockedTotal=0;
 function syncBraveState(){
     const dis=Array.isArray(cfg.shieldsDisabled)?cfg.shieldsDisabled:[];
     send('shields-disabled '+dis.join(','));
     send('fingerprint '+(cfg.fingerprintShield===false?'0':'1'));
-    const sites=Array.isArray(cfg.vpnAutoSites)?cfg.vpnAutoSites:[];
-    send('vpn-config '+(cfg.vpnGlobal?'1':'0')+'\t'+(cfg.vpnMode==='custom'?'custom':cfg.vpnMode==='smart'?'smart':'relay')+'\t'+(cfg.vpnUpstream||'')+'\t'+sites.join(','));
     paintBraveToolbar();
 }
 function paintBraveToolbar(){
-    const shBtn=$('#shieldsButton'),vpnBtn=$('#vpnButton');
+    const shBtn=$('#shieldsButton');
     const a=current(),h=host(a?.[3]||'');
     const siteOff=Boolean(h&&(cfg.shieldsDisabled||[]).includes(h.toLowerCase()));
     if(shBtn){
@@ -1471,18 +1464,11 @@ function paintBraveToolbar(){
         const cnt=shBtn.querySelector('.sh-cnt');
         if(cnt)cnt.textContent=blockedTotal>0?(blockedTotal>999?'999+':String(blockedTotal)):'';
     }
-    if(vpnBtn){
-        const isAuto=vpnStateCode==='2';
-        const isOn=vpnStateCode==='1'||Boolean(cfg.vpnGlobal);
-        vpnBtn.classList.toggle('vpn-on',isOn&&!isAuto);
-        vpnBtn.classList.toggle('vpn-auto',isAuto);
-        vpnBtn.title=isAuto?(tr('NEGATIVE VPN · Otomatik Aktif','NEGATIVE VPN · Auto-Active')):isOn?(tr('NEGATIVE VPN · Bağlı','NEGATIVE VPN · Connected')):'NEGATIVE VPN';
-    }
     const nt=$('#braveNewTabStats');
     if(nt){
         const savedKb=Math.round(blockedTotal*48);
         const savedTxt=savedKb>=1024?((savedKb/1024).toFixed(1)+' MB'):(savedKb+' KB');
-        nt.innerHTML='<div><strong>'+blockedTotal+'</strong><span>'+tr('Engellenen','Blocked')+'</span></div><div><strong>'+savedTxt+'</strong><span>'+tr('Veri Tasarrufu','Data Saved')+'</span></div><div><strong>'+vpnTunneled+'</strong><span>'+tr('VPN Tüneli','VPN Tunneled')+'</span></div>';
+        nt.innerHTML='<div><strong>'+blockedTotal+'</strong><span>'+tr('Engellenen','Blocked')+'</span></div><div><strong>'+savedTxt+'</strong><span>'+tr('Veri Tasarrufu','Data Saved')+'</span></div>';
     }
 }
 function publishShieldsPopup(){
@@ -1495,21 +1481,9 @@ function publishShieldsPopup(){
         fingerprint:cfg.fingerprintShield!==false,httpsOnly:Boolean(cfg.httpsOnly)
     }));
 }
-function publishVpnPopup(){
-    const a=current(),h=normDomain(host(a?.[3]||''));
-    const sites=Array.isArray(cfg.vpnAutoSites)?cfg.vpnAutoSites:[];
-    send('vpn-state '+JSON.stringify({
-        language:cfg.language,light:cfg.light,accent:cfg.theme,themePalette:activeThemePalette(),uiStyle:cfg.uiStyle,
-        host:h,global:Boolean(cfg.vpnGlobal),mode:cfg.vpnMode==='custom'?'custom':cfg.vpnMode==='smart'?'smart':'relay',
-        upstream:cfg.vpnUpstream||'',autoSites:sites,
-        autoActive:Boolean(h&&sites.some(s=>h===s||h.endsWith('.'+s))),
-        tunneled:vpnTunneled,server:vpnServer
-    }));
-}
 function handleBraveAction(raw){
-    const [cmd,...rest]=raw.split(' ');
-    const arg=rest.join(' ').trim();
-    const a=current(),h=host(a?.[3]||'').toLowerCase(),dh=normDomain(h);
+    const [cmd]=raw.split(' ');
+    const a=current(),h=host(a?.[3]||'').toLowerCase();
     if(cmd==='shield-site'&&h){
         const list=new Set(cfg.shieldsDisabled||[]);
         if(list.has(h))list.delete(h);else list.add(h);
@@ -1519,30 +1493,6 @@ function handleBraveAction(raw){
     else if(cmd==='shield-fp'){cfg.fingerprintShield=cfg.fingerprintShield===false?true:false;applySettings();save();publishShieldsPopup();}
     else if(cmd==='shield-https'){cfg.httpsOnly=!cfg.httpsOnly;applySettings();save();publishShieldsPopup();}
     else if(cmd==='shield-reader'){send('extpopup-close');send('reader');}
-    else if(cmd==='vpn-global'){cfg.vpnGlobal=!cfg.vpnGlobal;syncBraveState();save();publishVpnPopup();}
-    else if(cmd==='vpn-toggle-site'&&dh){
-        const list=new Set(cfg.vpnAutoSites||[]);
-        if(list.has(dh))list.delete(dh);else list.add(dh);
-        cfg.vpnAutoSites=[...list];syncBraveState();save();publishVpnPopup();
-    }else if(cmd==='vpn-add-site'){
-        const d=normDomain(arg);
-        if(d){
-            const list=new Set(cfg.vpnAutoSites||[]);list.add(d);
-            cfg.vpnAutoSites=[...list];syncBraveState();save();publishVpnPopup();
-        }
-    }else if(cmd==='vpn-remove-site'){
-        const d=normDomain(arg);
-        cfg.vpnAutoSites=(cfg.vpnAutoSites||[]).filter(x=>x!==d);
-        syncBraveState();save();publishVpnPopup();
-    }else if(cmd==='vpn-mode'){
-        cfg.vpnMode=arg==='custom'?'custom':arg==='smart'?'smart':'relay';syncBraveState();save();publishVpnPopup();
-    }else if(cmd==='vpn-rotate'){
-        send('vpn-rotate');setTimeout(publishVpnPopup,180);
-    }else if(cmd==='vpn-refresh'){
-        send('vpn-refresh');setTimeout(publishVpnPopup,1500);
-    }else if(cmd==='vpn-upstream'){
-        cfg.vpnUpstream=arg;syncBraveState();save();publishVpnPopup();
-    }
 }
 (()=>{const hero=$('.hero');if(hero&&!$('#braveNewTabStats')){const st=el('div','','brave-stats');st.id='braveNewTabStats';hero.append(st);}})();
 $('.deskbar button').onclick=exit;
@@ -1614,14 +1564,13 @@ if(data==='menu-sync'){publishBrowserMenu();return}
 if(data==='bookmarks-more-sync'){publishBookmarksMenu();return}
 if(data==='downloads-sync'){publishDownloadsPopup();return}
 if(data==='shields-sync'){publishShieldsPopup();return}
-if(data==='vpn-sync'){publishVpnPopup();return}
 if(data.startsWith('brave-act:')){handleBraveAction(data.slice(10));return}
 if(data.startsWith('menu-select:')){menuActions[Number(data.slice(12))]?.();return}
 if(data.startsWith('memory:')){updateRam(data);return}if(data==='tab-search'){show(names[0]);return}if(data==='show-history'){show(names[12]);return}if(data==='show-downloads'){show(names[3]);return}if(data==='palette'){show(names[1]);return}if(data.startsWith('userkey:')){actions[cfg.keys[data.slice(8)]]?.();return}if(handleExtensionMessage(data))return;if(data.startsWith('notice:')){toast(I18n.message(cfg.language,data.slice(7)));return}if(data.startsWith('prefs:')){if(ready)return;try{Object.assign(cfg,JSON.parse(data.slice(6)))}catch{}previous=cfg.previous.slice();ready=true;cfg.language=I18n.valid(cfg.language);if(cfg.privateWindow){const privateLabel=el('span',tr('Gizli pencere'),'private-label');$('header').prepend(privateLabel);}if(BRAND==='NEGATIVE'&&cfg.theme==='#bbaaff')cfg.theme=ACCENT;send("bindings "+Object.keys(cfg.keys).join(""));apply();paintTabGroups();scheduleExtensions();if(!cfg.onboarded&&current()&&!current()[3])startFirstRun();showLaunchIntro();if(!cfg.privateWindow&&cfg.keepSession&&!cfg.start){
     const fallback=Array.isArray(previous)?previous.filter(isSessionAddress).at(-1):'';
     send('session-restore '+(fallback||''));
 }else if(cfg.start&&rows.length===1&&!current()?.[3])send('go '+cfg.start);return}
-if(data.startsWith('home=')){let p=new URLSearchParams(data);const newLoads=p.getAll('load').map(item=>item.split('\t'));failedLoads=Number(p.get('failed')||0);blockedTotal=Number(p.get('blocked')||0);vpnStateCode=p.get('vpn')||'0';vpnTunneled=Number(p.get('vpn_count')||0);vpnServer=p.get('vpn_server')||'';paintBraveToolbar();
+if(data.startsWith('home=')){let p=new URLSearchParams(data);const newLoads=p.getAll('load').map(item=>item.split('\t'));failedLoads=Number(p.get('failed')||0);blockedTotal=Number(p.get('blocked')||0);paintBraveToolbar();
 recentLoads=newLoads;if(p.get('stats')!==statistics)paintStats(p.get('stats'));let urls=rows.map(t=>t[3]).filter(isSessionAddress);if(ready&&cfg.keepSession&&urls.length&&JSON.stringify(urls)!==sessionKey){sessionKey=JSON.stringify(urls);cfg.previous=urls;clearTimeout(timer);timer=setTimeout(save,250)}let a=current();
 const isSettingsTab=Boolean(a?.[3]?.startsWith('negative://settings'));
 if(isSettingsTab){
@@ -1821,10 +1770,6 @@ body.no-bookmarks #center{top:96px!important}
 #shieldsButton .sh-cnt{position:absolute;top:2px;right:1px;min-width:13px;height:13px;padding:0 3px;border-radius:999px;font-size:9px;font-weight:700;line-height:13px;text-align:center;background:color-mix(in srgb,var(--accent) 85%,transparent);color:var(--accent-text,#111);font-variant-numeric:tabular-nums;pointer-events:none}
 #shieldsButton .sh-cnt:empty{display:none}
 #shieldsButton.sh-off{opacity:.48}
-#vpnButton{position:relative;display:inline-flex;align-items:center;justify-content:center}
-#vpnButton .vpn-dot{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:transparent;transition:background .18s,box-shadow .18s;pointer-events:none}
-#vpnButton.vpn-on,#vpnButton.vpn-auto{color:#10b981!important}
-#vpnButton.vpn-on .vpn-dot,#vpnButton.vpn-auto .vpn-dot{background:#10b981;box-shadow:0 0 7px #10b981}
 .brave-stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--ink,#fff) 10%,transparent)}
 .brave-stats div{display:grid;gap:2px}
 .brave-stats strong{font-size:20px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -2733,109 +2678,6 @@ function renderShields(data){
     setPopupFooter(rd);
 }
 
-function renderVpn(data){
-    const language=I18n.valid(data.language||'tr');
-    const trp=(a,b)=>language==='tr'?a:b;
-    document.documentElement.lang=language;
-    document.body.className='downloads-popup';
-    document.body.classList.toggle('light',Boolean(data.light));
-    applyPopupTheme(data);
-    if(data.accent)document.body.style.setProperty('--p-accent',data.accent);
-    $('title').textContent='NEGATIVE VPN';
-    $('notice').replaceChildren();
-    const list=$('list');list.replaceChildren();
-    const activeNow=Boolean(data.global||data.autoActive);
-    const hero=element('div','','vpn-hero');
-    const stBox=element('div');
-    const stTitle=data.global
-        ?trp('VPN Bağlı (Tüm Siteler)','VPN Connected (Global)')
-        :data.autoActive
-            ?(trp('Otomatik Aktif: ','Auto-Active: ')+data.host)
-            :trp('VPN Kapalı','VPN Disconnected');
-    stBox.append(element('strong',stTitle),element('div',trp('Tünellenen bağlantı: ','Tunneled connections: ')+(data.tunneled||0),'dl-sub'));
-    const master=element('button',data.global?trp('AÇIK','ON'):trp('KAPALI','OFF'),'vpn-pill'+(activeNow?' on':''));
-    master.onclick=()=>send('brave-act vpn-global');
-    hero.append(stBox,master);
-    list.append(hero);
-
-    if(data.host){
-        const curRow=element('div','','sh-row');
-        curRow.append(element('span',trp('Bu site için otomatik VPN: ','Auto-VPN for ')+data.host));
-        const sb=element('button',data.autoActive?trp('Aktif','Active'):trp('Ekle','Enable'),'sh-tog'+(data.autoActive?' on':''));
-        sb.onclick=()=>send('brave-act vpn-toggle-site');
-        curRow.append(sb);
-        list.append(curRow);
-    }
-
-    list.append(element('div',trp('Otomatik VPN Siteleri (girince otomatik açılır)','Auto-VPN Websites (activates automatically)'),'vpn-sec'));
-    const addForm=element('div','','vpn-add');
-    const inp=document.createElement('input');
-    inp.placeholder=trp('Örn: discord.com, roblox.com','e.g. discord.com, roblox.com');
-    const addBtn=element('button',trp('Ekle','Add'),'sh-tog on');
-    const doAdd=()=>{if(inp.value.trim()){send('brave-act vpn-add-site '+inp.value.trim());inp.value='';}};
-    addBtn.onclick=doAdd;
-    inp.onkeydown=e=>{if(e.key==='Enter')doAdd();};
-    addForm.append(inp,addBtn);
-    list.append(addForm);
-
-    const chips=element('div','','vpn-chips');
-    const sites=Array.isArray(data.autoSites)?data.autoSites:[];
-    if(!sites.length){
-        chips.append(element('small',trp('Henüz otomatik site eklenmedi.','No auto-VPN sites added yet.')));
-    }else{
-        for(const s of sites){
-            const c=element('span','','vpn-chip');
-            c.append(document.createTextNode(s));
-            const x=element('button','×');
-            x.onclick=()=>send('brave-act vpn-remove-site '+s);
-            c.append(x);chips.append(c);
-        }
-    }
-    list.append(chips);
-
-    const quick=element('div','','vpn-quick');
-    for(const q of ['discord.com','roblox.com','wikipedia.org']){
-        if(!sites.includes(q)){
-            const qb=element('button','+ '+q);
-            qb.onclick=()=>send('brave-act vpn-add-site '+q);
-            quick.append(qb);
-        }
-    }
-    if(quick.childNodes.length)list.append(quick);
-
-    list.append(element('div',trp('Sunucu & Tünel Modu','Server & Tunnel Mode'),'vpn-sec'));
-    const modeLabel=data.mode==='custom'?trp('Özel Proxy / WARP','Custom Proxy / WARP'):data.mode==='smart'?trp('Akıllı Tünel (DoH + DPI)','Smart Tunnel (DoH + DPI)'):trp('Gerçek VPN (Otomatik Sunucu)','Real VPN (Auto Server)');
-    const nextMode=data.mode==='relay'?'smart':data.mode==='smart'?'custom':'relay';
-    const modeRow=element('div','','sh-row');
-    modeRow.append(element('span',modeLabel));
-    const mb=element('button',trp('Değiştir','Switch'),'sh-tog'+(data.mode==='relay'?' on':''));
-    mb.onclick=()=>send('brave-act vpn-mode '+nextMode);
-    modeRow.append(mb);
-    list.append(modeRow);
-
-    if(data.mode==='relay'){
-        const srvRow=element('div','','sh-row');
-        srvRow.append(element('span',data.server?('🌐 '+data.server):trp('Sunucu aranıyor...','Finding fastest server...')));
-        const rot=element('button',trp('Değiştir','Switch'),'sh-tog');
-        rot.onclick=()=>send('brave-act vpn-rotate');
-        srvRow.append(rot);
-        list.append(srvRow);
-    }
-
-    if(data.mode==='custom'){
-        const upRow=element('div','','vpn-add vpn-up');
-        const upIn=document.createElement('input');
-        upIn.value=data.upstream||'';
-        upIn.placeholder='127.0.0.1:40000 (WARP / Proxy)';
-        const upSave=element('button',trp('Kaydet','Save'),'sh-tog on');
-        upSave.onclick=()=>send('brave-act vpn-upstream '+upIn.value.trim());
-        upRow.append(upIn,upSave);
-        list.append(upRow);
-    }
-
-    setPopupFooter(null);
-}
-
 $('close').onclick=()=>send('extpopup-close');
 $('manage').onclick=()=>send('extpopup-manage');
 $('store').onclick=()=>{send('extpopup-close');send('open https://chromewebstore.google.com/')};
@@ -2849,8 +2691,6 @@ chrome.webview.addEventListener('message',({data})=>{
         try{renderDownloads(JSON.parse(data.slice(16)))}catch{}
     }else if(data.startsWith('shields-state ')){
         try{renderShields(JSON.parse(data.slice(14)))}catch{}
-    }else if(data.startsWith('vpn-state ')){
-        try{renderVpn(JSON.parse(data.slice(10)))}catch{}
     }else if(data.startsWith('stats-state ')){
         try{renderStatistics(JSON.parse(data.slice(12)))}catch{}
     }else if(data.startsWith('extpopup-state ')){
