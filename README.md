@@ -1,140 +1,84 @@
 <p align="center">
-  <img src="assets/negative-logo.webp" alt="NEGATIVE Browser Logo" width="112" height="112" />
+  <img src="assets/negative-logo.webp" alt="NEGATIVE Browser Logo" width="128" />
 </p>
 
-<h1 align="center">NEGATIVE Browser v1</h1>
+<h1 align="center">NEGATIVE Browser v1.2.0</h1>
 
 <p align="center">
-  <strong>A fast, lightweight, open-source web browser built in pure Rust for Windows and macOS.</strong>
+  <strong>100% Pure Rust, Lightweight, Liquid Glass Browser for Windows &amp; macOS</strong><br/>
+  Built with native Win32/WebView2 &amp; Cocoa/WebKit — zero Electron, zero Node.js runtime, zero bloat.
 </p>
 
 <p align="center">
-  <a href="https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/release-v1%20Bug%20Fixes%20(1.0.1)-ff5f7e?style=flat-square" alt="Release v1.2.0" /></a>
-  <img src="https://img.shields.io/badge/language-Rust-f95d2b?style=flat-square" alt="Rust" />
-  <img src="https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS%20Apple%20Silicon-3b82f6?style=flat-square" alt="Platforms" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/version-v1.2.0-ff6073?style=flat-square" alt="Version v1.2.0" />
+  <img src="https://img.shields.io/badge/language-100%25%20Rust-dea584?style=flat-square" alt="100% Rust" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0ea5e9?style=flat-square" alt="Windows and macOS" />
+  <img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" />
 </p>
 
 ---
 
-## Overview
+## Downloads (v1.2.0)
 
-**NEGATIVE** is an independent, open-source desktop browser written in **Rust** (compiled with `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, and static CRT on Windows). It pairs native OS web engines (**WebView2 / Chromium** on Windows, **WKWebView** on macOS) with a tiny native shell (`1.72 MB` on Windows, `802 KB` DMG on macOS), real **Windows 11 DWM Acrylic/Mica + GPU Liquid Glass optics**, a built-in **No-Code Visual Website Editor**, automatic **GitHub Release update notifications**, and strict local privacy.
+| Platform | File | Size | SHA-256 |
+| --- | --- | --- | --- |
+| **Windows (x64 Installer)** | [NEGATIVE-v1.2.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-Setup.exe) | 3.00 MB | `b07e59bed381ddc6b6fd726ad520166edc28e13cd1417f11b8f3e725e8f4e92f` |
+| **macOS (Apple Silicon)** | [NEGATIVE-v1.2.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-macOS-aarch64.dmg) | 802 KB | `f95ad8ddd41968752f071ec5c278a050c4ab0215eb0a7f1bc62f7f029c6f7a51` |
+| **Source Code (100% Rust)** | [NEGATIVE-v1.2.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-source.zip) | ~615 KB | [View on Releases](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.2.0) |
 
-All official releases are packaged completely **clean** Ã¢â‚¬â€ zero preloaded personal data, zero accounts, zero tracking, and zero telemetry.
+> **Upgrading from an older version:** The Windows installer automatically upgrades your existing NEGATIVE installation while preserving all bookmarks, settings, extensions, and browsing data.
 
 ---
 
 ## Key Features
 
-- **Pure-Rust Native Shell (`1.72 MB` Windows / `802 KB` macOS DMG):** Instant startup, low memory footprint, and zero Electron/Node overhead.
-- **GPU Liquid Glass Optics & Analytical Spring Physics:** Continuous-curvature Apple superellipse (`sd_squircle`) corners, dual-ring bevel + liquid-droplet pinch refraction, far-side chromatic dispersion, caustic tinted drop shadows, touch-point radial press glow, 4 material presets (`Regular`, `Clear`, `Thick`, `Lens`), and analytical damped-spring active-tab morphing (`0%` idle CPU) paired with native Windows 11 DWM Acrylic / Mica / Mica Alt.
-- **13 Built-In Themes & Custom Controls:** Classic, Liquid Glass, Fluent, OLED Black, Deep Tide, Glacier, Solarized, Catppuccin Mocha/Latte, Nord, Dracula, Tokyo City, and Gruvbox Ã¢â‚¬â€ with adjustable glass opacity (`0Ã¢â‚¬â€œ75%`), border glow, and universal corner roundness (`0Ã¢â‚¬â€œ24 px`).
-- **No-Code Visual Website Editor (`DÃƒÂ¼zenle (Beta)`):** Right-click any webpage (or press `Ctrl+Shift+E`) to open side-by-side panels that shrink the page cleanly without overlapping it. Drag-and-drop ready elements & WordPress Gutenberg blocks, edit text/images/colors without code, search & locally inject frontend assets from **WordPress.org**, and save changes **strictly locally in your own browser** (never modifies remote servers).
-- **Automatic GitHub Update Checker & 1-Click Upgrade:** Asynchronously checks GitHub Releases in the background and offers a 1-click upgrade that preserves 100% of your bookmarks, passwords, extensions, and settings.
-- **Clean Chrome-Style UX:** Dedicated `negative://settings` tab (`Ctrl+,`), compact essential three-dots menu, borderless macOS-style window controls, and a favicon bookmarks bar with overflow menu.
-- **Memory & Speed Controls:** 4 tab sleep modes (`Lowest RAM` from 30s, `Balanced`, `Fastest`, `Most tabs`), configurable RAM threshold (`512 MiB` Ã¢â‚¬â€œ `3 GiB`), built-in ad & tracker blocker, and Chromium GPU/Zero-Copy/Parallel Downloading flags.
-- **Pure-Rust Browser Data Importer:** Import bookmarks (up to 2,000), history (pure-Rust SQLite 3 B-tree reader), extensions, and CSV passwords from Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, and Firefox.
-- **First-Launch Experience:** Pixel-art Rust crab rising from the sea on first launch, followed by a clean onboarding wizard.
-- **Built-In Local Site Hosting & 7 Languages:** Host local static folders directly from the browser; full UI support for `EN, TR, RU, DE, FR, ES, IT`.
+- **100% Pure Rust Codebase**: Zero standalone HTML, JavaScript, or PowerShell source files. Every UI module, extension CRX3 fetcher, SHA-256 updater, and local tunnel is compiled directly into the Rust binary.
+- **NEGATIVE Shields**: Built-in ad & tracker blocker with live toolbar & New Tab counters, per-site Shields toggle, Fingerprint Protection, HTTPS upgrade, and 1-click Reader Mode.
+- **Built-in Pure-Rust VPN & Per-Website Auto-VPN**:
+  - **Smart Tunnel Mode (Free, Built-in)**: Uses Cloudflare DNS-over-HTTPS (`1.1.1.1`) + TLS ClientHello Fragmentation (DPI bypass) with zero third-party apps.
+  - **Custom Proxy / WARP Mode**: Route through Cloudflare WARP (`127.0.0.1:40000`) or any custom HTTP/HTTPS proxy.
+  - **Per-Website Auto-VPN**: Add domains (e.g., `discord.com`, `roblox.com`, `wikipedia.org`) or toggle 1-click Auto-VPN for the active site so the tunnel activates automatically only on those sites.
+- **Liquid Glass Optics**: Real-time refraction, dual-ring specular bevels, 4 presets (`Regular`, `Clear`, `Thick`, `Lens`), and damped-spring tab transitions.
+- **Brave/Chrome-Style Downloads**: Native Save-As prompt, live circular progress ring + percentage in the toolbar, and a floating Downloads bubble with speed, ETA, Pause/Resume/Cancel, Open File, and Show in Folder.
+- **No-Code Visual Website Editor (Beta)**: Right-click any page → **Düzenle (Beta)** (`Ctrl+Shift+E`) to edit text, colors, images, drag-and-drop ready elements, and local WordPress blocks without modifying the live server.
+- **SHA-256 Verified Auto-Updater**: Checks GitHub Releases in the background, verifies installer SHA-256 in pure Rust before execution, and offers 1-click upgrades.
 
 ---
 
-## Download & Installation
+## Why Windows SmartScreen / macOS Gatekeeper May Warn You
 
-Download the latest clean **v1 Bug Fixes (`v1.2.0`)** release from the [**GitHub Releases page**](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.2.0):
+NEGATIVE is an independent, 100% open-source project and does not yet have a paid EV Windows Code Signing certificate or paid Apple Developer notarization account. Because the binary is unsigned, Windows Defender SmartScreen and macOS Gatekeeper display a standard "unknown publisher" warning.
 
-| Platform | File | Size |
-|---|---|---|
-| **Windows (x64 Installer)** | `NEGATIVE-v1.2.0-Setup.exe` | `2.97 MB` |
-| **macOS (Apple Silicon `arm64`)** | `NEGATIVE-v1-macOS-aarch64.dmg` | `802 KB` |
-| **Full Open-Source Archive** | `NEGATIVE-v1-BugFixes-source.zip` | `576 KB` |
-
-### Windows
-1. Download and run **`NEGATIVE-v1.2.0-Setup.exe`**.
-2. If you already have an older version of NEGATIVE installed, the installer automatically closes it, removes the old binaries, and preserves all of your existing bookmarks, passwords, extensions, and settings.
-3. Fresh installs start completely clean with zero personal data.
-
-### macOS (Apple Silicon)
-1. Download and open **`NEGATIVE-v1-macOS-aarch64.dmg`**.
-2. Drag **`NEGATIVE.app`** into your **`Applications`** folder.
-
----
-
-## Security & Trust: Why Windows or macOS May Show a Warning
-
-When you download NEGATIVE, **Windows Defender SmartScreen** (*"Windows protected your PC"*) or **macOS Gatekeeper** (*"Apple could not verify NEGATIVE.app is free of malware"*) may show a security warning.
-
-### Why does this happen?
-This warning does **NOT** mean NEGATIVE contains a virus or malware. Both Microsoft and Apple display this warning by default for **every** newly compiled open-source application that is not signed with a paid commercial certificate:
-- **macOS** requires a paid **Apple Developer Program (\$99/year)** membership to notarize `.app` / `.dmg` bundles.
-- **Windows** requires a paid **EV / Authenticode Code Signing certificate** (or Microsoft Trusted Signing) to bypass SmartScreen's "Unrecognized App" filter.
-
-Because NEGATIVE is a free, independent open-source project without paid commercial signing certificates, the operating system simply cannot verify the publisher automatically.
-
-### How to Open NEGATIVE Safely
-
-#### On Windows (SmartScreen)
-1. Double-click `NEGATIVE-v1.2.0-Setup.exe`.
-2. When the blue **"Windows protected your PC"** dialog appears, click **"More info"**.
-3. Click **"Run anyway"** to start the installer.
-
-#### On macOS (Gatekeeper)
-1. Drag `NEGATIVE.app` into `/Applications`.
-2. **Option A (System Settings):** Try opening `NEGATIVE.app`, click **Done**, then open **System Settings Ã¢â€ â€™ Privacy & Security**, scroll to the bottom, and click **Open Anyway** next to `NEGATIVE.app`.
-3. **Option B (Terminal Ã¢â‚¬â€ single command):**
+**How to verify & run safely:**
+1. Check the SHA-256 hash above against your downloaded file (`Get-FileHash NEGATIVE-v1.2.0-Setup.exe -Algorithm SHA256` on Windows, or `shasum -a 256 NEGATIVE-v1.2.0-macOS-aarch64.dmg` on macOS).
+2. Inspect the full 100% Rust source code in this repository or build it yourself using the commands below.
+3. **Windows**: Click **More info → Run anyway** on the SmartScreen prompt.
+4. **macOS**: Drag `NEGATIVE.app` into `/Applications`, then run:
    ```bash
    xattr -cr /Applications/NEGATIVE.app
    ```
-   Then open `NEGATIVE.app` normally from Applications.
-
-### How to Verify & Prove NEGATIVE Is 100% Safe
-
-You never have to take our word for it Ã¢â‚¬â€ you can independently verify everything:
-
-1. **100% Open Source & Auditable:** Every single line of Rust code that compiles into `NEGATIVE.exe` and `NEGATIVE.app` is published right here in [`windows/src/`](windows/src/) and [`macos/src/`](macos/src/). There is no obfuscated code, no hidden background service, no telemetry, and no closed-source binary blob.
-2. **Build It Yourself From Source:** You can inspect the code and compile the exact executable on your own machine (see **Build from Source** below).
-3. **Independent Antivirus Scan:** Upload any release file (or its SHA-256 hash below) to [**VirusTotal**](https://www.virustotal.com/) to inspect multi-engine scan results.
-4. **Verify File Integrity (SHA-256 Checksums):**
-
-```text
-766a410260a48e47a3fff6787ccc9e9bca46845564c9ea4516a1f9b2170f5d22  NEGATIVE-v1.2.0-Setup.exe
-766a410260a48e47a3fff6787ccc9e9bca46845564c9ea4516a1f9b2170f5d22  NEGATIVE-v1-macOS-aarch64.dmg
-```
-*(The `NEGATIVE-v1-BugFixes-source.zip` SHA-256 checksum is published directly in the [v1 Bug Fixes Release Notes](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.2.0).)*
-
-**Verify on Windows (PowerShell):**
-```powershell
-Get-FileHash .\NEGATIVE-v1.2.0-Setup.exe -Algorithm SHA256
-```
-
-**Verify on macOS (Terminal):**
-```bash
-shasum -a 256 NEGATIVE-v1-macOS-aarch64.dmg
-```
 
 ---
 
 ## Build from Source
 
-### Windows (x64)
-Requires **Rust 1.88+** (`x86_64-pc-windows-msvc` target) and Visual Studio Build Tools (or `xwin` + `rust-lld`):
+### Windows (MSVC)
+Requires Rust `1.88+` (`x86_64-pc-windows-msvc` target) and Visual Studio Build Tools (or `xwin` + `rust-lld`):
 ```powershell
 cd windows
-cargo build --target x86_64-pc-windows-msvc --release --features clean-release
+cargo build --release --features clean-release
 ```
-The compiled executable will be created at:
-`windows/target/x86_64-pc-windows-msvc/release/negative.exe`
+The compiled binary is produced at `windows/target/release/negative.exe`. The Win32 icon & version resource source is transparently included in `windows/negative.rc`.
 
-### macOS (Apple Silicon `arm64`)
-Requires **Rust 1.88+** and Xcode Command Line Tools:
+### macOS (Apple Silicon / Intel)
 ```bash
 cd macos
-cargo build --release --target aarch64-apple-darwin
+cargo build --release
+./build-dmg.sh
 ```
 
 ---
 
 ## License
 
-NEGATIVE Browser is open-source software licensed under the [**MIT License**](LICENSE).
+Released under the [MIT License](LICENSE).
