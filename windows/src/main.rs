@@ -1143,7 +1143,10 @@ impl Browser {
                 }
             }
             Event::DownloadUpdated(dl_idx) => {
-                self.publish_download_live(dl_idx);
+                let completed = self.publish_download_live(dl_idx);
+                if completed && !self.ui.downloads_open() {
+                    self.ui.open_downloads_popup();
+                }
             }
             Event::Suspended(id, success) => {
                 if let Some(index) = self.tabs.iter().position(|tab| tab.id == id) {
@@ -1208,28 +1211,66 @@ impl Browser {
             tab.downloads.retain(download_in_progress);
             tab.downloads.push(operation);
         }
-        self.publish_download_live(dl_idx);
+        let _ = self.publish_download_live(dl_idx);
+        self.ui.open_downloads_popup();
     }
 
-    unsafe fn publish_download_live(&self, dl_idx: usize) {
-        let Some(d) = self.tools.history.get(dl_idx) else { return };
+    unsafe fn downloads_snapshot_json(&self) -> String {
+        let mut out = String::from("[");
+        let mut first = true;
+        for (i, d) in self.tools.history.iter().enumerate().rev().take(30) {
+            let mut raw_path = windows::core::PWSTR::null();
+            let (mut bytes, mut total) = (0i64, 0i64);
+            let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
+            let mut can_resume = windows::core::BOOL::default();
+            let _ = d.BytesReceived(&mut bytes);
+            let _ = d.TotalBytesToReceive(&mut total);
+            let _ = d.State(&mut state);
+            let _ = d.CanResume(&mut can_resume);
+            let _ = d.ResultFilePath(&mut raw_path);
+            let path_str = webview2_com::take_pwstr(raw_path);
+            if !first { out.push(','); }
+            first = false;
+            use std::fmt::Write as _;
+            let _ = write!(
+                out,
+                "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"canResume\":{},\"path\":{}}}",
+                i,
+                state.0,
+                bytes.max(0),
+                total.max(0),
+                if can_resume.as_bool() { "true" } else { "false" },
+                downloads_ui::json_escape(&path_str)
+            );
+        }
+        out.push(']');
+        out
+    }
+
+    unsafe fn publish_download_live(&self, dl_idx: usize) -> bool {
+        let Some(d) = self.tools.history.get(dl_idx) else { return false };
         let mut raw_path = windows::core::PWSTR::null();
         let (mut bytes, mut total) = (0i64, 0i64);
         let mut state = COREWEBVIEW2_DOWNLOAD_STATE::default();
+        let mut can_resume = windows::core::BOOL::default();
         let _ = d.BytesReceived(&mut bytes);
         let _ = d.TotalBytesToReceive(&mut total);
         let _ = d.State(&mut state);
+        let _ = d.CanResume(&mut can_resume);
         let _ = d.ResultFilePath(&mut raw_path);
         let path_str = webview2_com::take_pwstr(raw_path);
         let json = format!(
-            "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"path\":{}}}",
+            "{{\"id\":{},\"state\":{},\"bytes\":{},\"total\":{},\"canResume\":{},\"path\":{}}}",
             dl_idx,
             state.0,
             bytes.max(0),
             total.max(0),
+            if can_resume.as_bool() { "true" } else { "false" },
             downloads_ui::json_escape(&path_str)
         );
         self.ui.send(&format!("download-live:{json}"));
+        self.ui.send(&format!("downloads-list:{}", self.downloads_snapshot_json()));
+        state.0 == 2
     }
 
     fn memory_pressure(&self) -> bool {
