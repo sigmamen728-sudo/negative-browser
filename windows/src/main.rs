@@ -18,8 +18,8 @@ mod updater;
 mod downloads_ui;
 mod store_fetch;
 mod ui_assets;
-const BRAND: &str = if cfg!(feature = "babaogul") {"babaogul"} else {"NEGATIVE"};
-const WINDOW_TITLE: windows::core::PCWSTR = if cfg!(feature = "babaogul") {w!("babaogul")} else {w!("NEGATIVE")};
+const BRAND: &str = "NEGATIVE";
+const WINDOW_TITLE: windows::core::PCWSTR = w!("NEGATIVE");
 mod ultimate;
 mod permissions;
 mod policy;
@@ -299,7 +299,7 @@ impl Browser {
 
     unsafe fn resize(&mut self) {
         self.bounds = self.ui.layout();
-        if let Some(page) = &self.tabs[self.active].page {
+        if let Some(page) = self.tabs.get(self.active).and_then(|t| t.page.as_ref()) {
             page.bounds(self.bounds);
         }
         self.arrange();
@@ -928,15 +928,16 @@ impl Browser {
             },
             "editor-poll"=>{
                 if self.ui.editor{
-                    if let Some(p)=&self.tabs[self.active].page{
+                    if let Some(p)=self.tabs.get(self.active).and_then(|t|t.page.as_ref()){
                         web::eval_editor(&p.core,self.ui.hwnd,"window.__negEd?JSON.stringify(window.__negEd.poll()):null");
                     }
                 }
             },
             "editor-eval"=>{
-                if self.ui.editor{
-                    if let Some(p)=&self.tabs[self.active].page{
-                        let script=format!("(()=>{{try{{const m={arg};return window.__negEd?JSON.stringify(window.__negEd.exec(m.cmd,m.arg)):null;}}catch{{return null;}}}})()");
+                if self.ui.editor && arg.len() <= 65_536 {
+                    if let Some(p)=self.tabs.get(self.active).and_then(|t|t.page.as_ref()){
+                        let safe_json = downloads_ui::json_escape(arg);
+                        let script=format!("(()=>{{try{{const m=JSON.parse({safe_json});if(!m||typeof m.cmd!=='string')return null;return window.__negEd?JSON.stringify(window.__negEd.exec(m.cmd,m.arg)):null;}}catch{{return null;}}}})()");
                         web::eval_editor(&p.core,self.ui.hwnd,&script);
                     }
                 }
@@ -953,7 +954,7 @@ impl Browser {
             },
             "restore"=>if let Some(url)=self.closed.pop(){self.new_tab(None);if let Ok(u)=destination(&url){self.go(u)}},
             _=>if let Some(i)=ix{match op{
-            "move"=>if let Some(j)=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id)){let current=self.tabs[self.active].id;let t=self.tabs.remove(i);self.tabs.insert(j,t);self.active=self.tabs.iter().position(|t|t.id==current).unwrap();},
+            "move"=>if let Some(j)=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id)){if let Some(current)=self.tabs.get(self.active).map(|t|t.id){let t=self.tabs.remove(i);let dest=j.min(self.tabs.len());self.tabs.insert(dest,t);self.active=self.tabs.iter().position(|t|t.id==current).unwrap_or(0);}},
             "select"=>self.select(i,true),"close"=>self.close(i),"duplicate"=>{let url=self.tabs[i].url.clone();self.new_tab(None);if let Ok(u)=destination(&url){self.go(u)}},
             "pin"=>{self.tabs[i].keep=!self.tabs[i].keep;if self.tabs[i].keep{wake(&mut self.tabs[i]);}},
             "exclude"=>if let Some(h)=hostname(&self.tabs[i].url){if !self.excluded.remove(&h){self.excluded.insert(h);for t in &mut self.tabs{if is_excluded(&self.excluded,&t.url){wake(t);}}}},
@@ -1054,7 +1055,7 @@ impl Browser {
                     }
                 }
                 if let Some(entry)=visited { self.record_jump(jump_list::Change::Visit(entry)); }
-                if let Some(url)=fallback { self.load_failures-=1; self.go(url); }
+                if let Some(url)=fallback { self.load_failures=self.load_failures.saturating_sub(1); self.go(url); }
                 if success&&self.tabs.iter().any(|tab|tab.id==id&&ultimate::store_id(&tab.url).is_some()){
                     self.extra("extensions","");
                 }
@@ -1187,7 +1188,8 @@ impl Browser {
         for (origin, kind, choice) in permissions::site_rules() {
             let Some(kind) = permissions::kind(kind) else { continue };
             let handler = SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(())));
-            let _ = profile.SetPermissionState(kind, windows::core::PCWSTR(ultimate::wide(&origin).as_ptr()), permissions::state(choice), &handler);
+            let origin_w = ultimate::wide(&origin);
+            let _ = profile.SetPermissionState(kind, windows::core::PCWSTR(origin_w.as_ptr()), permissions::state(choice), &handler);
         }
     }
 
@@ -1289,7 +1291,7 @@ impl Browser {
         else if !full && (self.bounds.right <= self.bounds.left || self.bounds.bottom <= self.bounds.top) {
             self.bounds = self.ui.layout();
         }
-        if let Some(page)=&self.tabs[self.active].page{
+        if let Some(page)=self.tabs.get(self.active).and_then(|t|t.page.as_ref()){
             if self.overlay{page.hide();}
             else{page.show(self.bounds);}
         }
@@ -1309,7 +1311,11 @@ impl Browser {
         self.row_buffer.clear();
         let _=write!(self.row_buffer,"{}\t{}\t",t.id,flags);
         self.row_buffer.extend(t.title.chars().map(|c|if matches!(c,'\t'|'\n'|'\r'){' '}else{c}));
-        let _=write!(self.row_buffer,"\t{}\t{}\t",t.url,t.favicon);
+        self.row_buffer.push('\t');
+        self.row_buffer.extend(t.url.chars().map(|c|if matches!(c,'\t'|'\n'|'\r'){' '}else{c}));
+        self.row_buffer.push('\t');
+        self.row_buffer.extend(t.favicon.chars().map(|c|if matches!(c,'\t'|'\n'|'\r'){' '}else{c}));
+        self.row_buffer.push('\t');
         if let Some(ms)=t.load_ms{let _=write!(self.row_buffer,"{ms}");}
         let _=write!(self.row_buffer,"\t{}",t.stats_epoch);
         data.append_pair("tab",&self.row_buffer);}
@@ -1408,7 +1414,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         return LRESULT(0);
     }
     let handled = BROWSER.with(|slot| {
-        let Ok(mut slot) = slot.try_borrow_mut() else { if msg==EVENT_MESSAGE{SetTimer(Some(hwnd),29,20,None);} return false };
+        let Ok(mut slot) = slot.try_borrow_mut() else {
+            if msg==EVENT_MESSAGE{SetTimer(Some(hwnd),29,20,None);}
+            else if msg==WM_SIZE{SetTimer(Some(hwnd),30,20,None);}
+            return false
+        };
         let Some(browser) = slot.as_mut() else { return false };
         match msg {
             WM_SIZE => {
@@ -1422,13 +1432,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             WM_MOVE => {
                 browser.ui.extension_popup.reposition_statistics(hwnd);
-                if let Some(page) = &browser.tabs[browser.active].page {
+                if let Some(page) = browser.tabs.get(browser.active).and_then(|t| t.page.as_ref()) {
                     let _ = page.controller.NotifyParentWindowPositionChanged();
                 }
             }
             WM_TIMER if wp.0==43=>{browser.extra("host-poll","");},
             WM_TIMER if wp.0==42=>{browser.extra("setuppoll","");},
             WM_TIMER if wp.0==41=>{browser.extra("storepoll","");},
+            WM_TIMER if wp.0==30 => {let _=KillTimer(Some(hwnd),30);browser.resize();},
             WM_TIMER if wp.0==29 => {let _=KillTimer(Some(hwnd),29);let _=PostMessageW(Some(hwnd),EVENT_MESSAGE,WPARAM(0),LPARAM(0));},
             EVENT_MESSAGE => loop {
                 let event = EVENTS.with(|events| events.borrow_mut().pop_front());
@@ -1546,8 +1557,14 @@ unsafe fn run() -> Result<()> {
         let _ = TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    BROWSER.with(|slot| { slot.replace(None); });
     if let Some(temporary) = temporary {
-        let _ = std::fs::remove_dir_all(temporary);
+        for _ in 0..5 {
+            if std::fs::remove_dir_all(&temporary).is_ok() || !temporary.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(120));
+        }
     }
     Ok(())
 }
