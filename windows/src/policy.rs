@@ -65,15 +65,16 @@ pub fn destination(input: &str) -> Result<Url, &'static str> {
     }
     if !input.chars().any(char::is_whitespace) {
         let host = input.split(['/', '?', '#']).next().unwrap_or_default();
-        if host.contains('.') || host.starts_with('[') || host == "localhost"
-            || host.starts_with("localhost:")
+        let host_lower = host.to_ascii_lowercase();
+        if host_lower.contains('.') || host_lower.starts_with('[') || host_lower == "localhost"
+            || host_lower.starts_with("localhost:")
         {
-            let is_local = host == "localhost"
-                || host.starts_with("localhost:")
-                || host == "127.0.0.1"
-                || host.starts_with("127.0.0.1:")
-                || host == "[::1]"
-                || host.starts_with("[::1]:");
+            let is_local = host_lower == "localhost"
+                || host_lower.starts_with("localhost:")
+                || host_lower == "127.0.0.1"
+                || host_lower.starts_with("127.0.0.1:")
+                || host_lower == "[::1]"
+                || host_lower.starts_with("[::1]:");
             let scheme = if is_local { "http" } else { "https" };
             if let Ok(url) = Url::parse(&format!("{scheme}://{input}")) {
                 if web_url(&url) {
