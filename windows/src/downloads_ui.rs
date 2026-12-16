@@ -1,9 +1,10 @@
-//! Pure-Rust Download Save-As Dialog, Live Progress Notifier & File Actions.
+//! Pure-Rust Download Save-As Dialog, Toolbar Progress Ring & File Actions.
 //!
 //! 1. Prompts the user where to save every download using the native Windows
-//!    `GetSaveFileNameW` dialog (pre-filled with suggested file name & folder).
-//! 2. Streams real-time byte progress and completion status to a floating
-//!    Liquid Glass download card below the toolbar `#downloadsButton`.
+//!    `GetSaveFileNameW` dialog on a dedicated STA thread (with `hwndOwner = NULL`
+//!    to avoid cross-thread modal deadlocks, and automatic fallback on dialog error).
+//! 2. Renders a Brave/Chrome-style animated SVG circular progress ring + live `%`
+//!    badge directly on the toolbar `#downloadsButton` (always visible on every site).
 //! 3. Supports 1-click "Klasörde Göster" (Explorer `/select,`) and "Aç".
 
 use std::path::{Path, PathBuf};
@@ -12,32 +13,63 @@ use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows::Win32::UI::Controls::Dialogs::{
-    GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST,
-    OPENFILENAMEW,
+    CommDlgExtendedError, GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT,
+    OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
+fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if (c as u32) < 0x20 => '_',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.');
+    if trimmed.is_empty() {
+        "indirilen-dosya".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn default_downloads_dir() -> String {
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let dl = PathBuf::from(profile).join("Downloads");
+        let _ = std::fs::create_dir_all(&dl);
+        if dl.is_dir() {
+            return dl.to_string_lossy().into_owned();
+        }
+    }
+    String::new()
+}
+
 /// Spawns a dedicated STA dialog thread so the modal Windows Save-As dialog
-/// never blocks WebView2's synchronous callback stack.
+/// never blocks WebView2's synchronous callback stack and never deadlocks across threads.
 pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || unsafe {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let p = PathBuf::from(&default_full_path);
-        let file_name = p
+        let raw_name = p
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "indirilen-dosya".to_owned());
+        let file_name = sanitize_filename(&raw_name);
         let initial_dir = p
             .parent()
+            .filter(|d| d.is_dir())
             .map(|d| d.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .unwrap_or_else(default_downloads_dir);
         let ext = p
             .extension()
             .map(|e| e.to_string_lossy().into_owned())
+            .filter(|e| !e.is_empty() && e.len() <= 16 && e.chars().all(|c| c.is_ascii_alphanumeric()))
             .unwrap_or_default();
 
         let mut buf = vec![0u16; 32768];
@@ -62,7 +94,8 @@ pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: Strin
 
         let mut dlg = OPENFILENAMEW {
             lStructSize: size_of::<OPENFILENAMEW>() as u32,
-            hwndOwner: HWND(hwnd_raw as *mut _),
+            // Use NULL owner on worker STA thread to prevent cross-thread modal dialog failures.
+            hwndOwner: HWND::default(),
             lpstrFile: PWSTR(buf.as_mut_ptr()),
             nMaxFile: buf.len() as u32,
             lpstrFilter: PCWSTR(filter_w.as_ptr()),
@@ -90,7 +123,19 @@ pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: Strin
                 Some(s)
             }
         } else {
-            None
+            // CommDlgExtendedError() == 0 means the user clicked Cancel.
+            // Non-zero means a dialog initialization error -> fall back to default path so download still works.
+            if CommDlgExtendedError().0 != 0 {
+                if !default_full_path.trim().is_empty() {
+                    Some(default_full_path)
+                } else if !initial_dir.is_empty() {
+                    Some(PathBuf::from(&initial_dir).join(&file_name).to_string_lossy().into_owned())
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
         };
 
         if com.is_ok() {
@@ -151,127 +196,127 @@ pub fn json_escape(s: &str) -> String {
 
 pub fn shell_bootstrap() -> &'static str {
     r#"<style>
-#downloadsButton{position:relative}
-#downloadsButton.dl-active{color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 16%,var(--entry))!important}
-#downloadsButton.dl-active::after{content:'';position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:dlPulse 1.1s ease-in-out infinite}
-#downloadsButton.dl-done::after{content:'';position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981}
-@keyframes dlPulse{0%,100%{transform:scale(.85);opacity:.7}50%{transform:scale(1.2);opacity:1}}
-
-#negDlCard{position:fixed;top:92px;right:14px;z-index:39;width:min(340px,92vw);padding:12px 14px;border-radius:var(--glass-rad,15px);background:color-mix(in srgb,var(--surface,#1c1d28) 94%,#0d0f17);color:var(--ink,#f3f5fa);border:1px solid color-mix(in srgb,var(--accent,#ff6073) 38%,var(--border,#383a4a));box-shadow:0 18px 46px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(20px);display:none;gap:9px;animation:enter .2s cubic-bezier(.22,1,.36,1)}
-#negDlCard.show{display:grid}
-.dlc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.dlc-status{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--accent)}
-.dlc-status.done{color:#10b981}
-.dlc-status.err{color:var(--danger,#fb7185)}
-.dlc-close{width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:14px;color:var(--muted)}
-.dlc-close:hover{background:var(--hover);color:var(--ink)}
-.dlc-name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dlc-meta{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
-.dlc-bar{height:5px;border-radius:999px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
-.dlc-fill{height:100%;width:0%;border-radius:999px;background:var(--accent);transition:width .18s ease}
-.dlc-fill.done{background:#10b981;width:100%!important}
-.dlc-actions{display:flex;gap:6px;flex-wrap:wrap}
-.dlc-btn{padding:6px 11px;border-radius:9px;font-size:11.5px;font-weight:600;border:1px solid var(--border);background:var(--entry);color:var(--ink)}
-.dlc-btn:hover{border-color:var(--accent)}
-.dlc-btn.primary{background:var(--accent);color:var(--accent-text,#111);border-color:var(--accent)}
+#downloadsButton{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:width .18s ease,padding .18s ease,background .18s ease,color .18s ease}
+#downloadsButton.dl-active{width:auto!important;min-width:34px;padding:0 9px!important;color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 18%,var(--entry))!important;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent)!important;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 24%,transparent)}
+#downloadsButton.dl-done{width:auto!important;min-width:34px;padding:0 9px!important;color:#10b981!important;background:color-mix(in srgb,#10b981 18%,var(--entry))!important;border:1px solid color-mix(in srgb,#10b981 55%,transparent)!important;animation:dlDonePop .45s cubic-bezier(.22,1.35,.36,1)}
+.dl-ring-wrap{position:relative;width:19px;height:19px;display:inline-grid;place-items:center;flex:none}
+.dl-ring-svg{position:absolute;inset:-3px;width:25px;height:25px;transform:rotate(-90deg);pointer-events:none;opacity:0;transition:opacity .15s}
+#downloadsButton.dl-active .dl-ring-svg,#downloadsButton.dl-done .dl-ring-svg{opacity:1}
+.dl-ring-bg{fill:none;stroke:color-mix(in srgb,var(--ink) 18%,transparent);stroke-width:2.2}
+.dl-ring-fg{fill:none;stroke:var(--accent);stroke-width:2.3;stroke-linecap:round;stroke-dasharray:62.83;stroke-dashoffset:62.83;transition:stroke-dashoffset .18s linear,stroke .2s}
+#downloadsButton.dl-done .dl-ring-fg{stroke:#10b981;stroke-dashoffset:0!important}
+#downloadsButton.dl-indet .dl-ring-svg{animation:dlSpin 1.1s linear infinite}
+.dl-pill-txt{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em;display:none;white-space:nowrap}
+#downloadsButton.dl-active .dl-pill-txt,#downloadsButton.dl-done .dl-pill-txt{display:inline}
+@keyframes dlSpin{to{transform:rotate(270deg)}}
+@keyframes dlDonePop{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
 </style>
-<aside id="negDlCard" role="status" aria-live="polite">
-  <div class="dlc-head">
-    <span id="negDlStatus" class="dlc-status">İNDİRİLİYOR</span>
-    <button id="negDlClose" class="dlc-close" title="Kapat" aria-label="Kapat">×</button>
-  </div>
-  <div id="negDlName" class="dlc-name">—</div>
-  <div class="dlc-bar"><div id="negDlFill" class="dlc-fill"></div></div>
-  <div class="dlc-meta"><span id="negDlSize">0 KiB</span><span id="negDlPct">0%</span></div>
-  <div id="negDlActions" class="dlc-actions"></div>
-</aside>
 <script>
 (()=>{
-const card=document.getElementById('negDlCard');
-const statusEl=document.getElementById('negDlStatus');
-const nameEl=document.getElementById('negDlName');
-const fillEl=document.getElementById('negDlFill');
-const sizeEl=document.getElementById('negDlSize');
-const pctEl=document.getElementById('negDlPct');
-const actsEl=document.getElementById('negDlActions');
-const closeBtn=document.getElementById('negDlClose');
-const dlToolbarBtn=document.getElementById('downloadsButton');
-let hideTimer=0;
+const dlBtn=document.getElementById('downloadsButton');
+let ringFg=null,pillTxt=null,doneTimer=0;
 
-function fmtBytes(n){
- const b=Number(n)||0;
- if(b<1024)return b+' B';
- if(b<1048576)return (b/1024).toFixed(1)+' KiB';
- return (b/1048576).toFixed(2)+' MiB';
+function ensureRing(){
+ if(!dlBtn||ringFg)return;
+ const existingIcon=dlBtn.querySelector('svg');
+ const wrap=document.createElement('span');
+ wrap.className='dl-ring-wrap';
+ const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ ring.setAttribute('viewBox','0 0 24 24');
+ ring.setAttribute('class','dl-ring-svg');
+ ring.innerHTML='<circle class="dl-ring-bg" cx="12" cy="12" r="10"/><circle class="dl-ring-fg" cx="12" cy="12" r="10"/>';
+ ringFg=ring.querySelector('.dl-ring-fg');
+ wrap.append(ring);
+ if(existingIcon)wrap.append(existingIcon);
+ pillTxt=document.createElement('span');
+ pillTxt.className='dl-pill-txt';
+ dlBtn.replaceChildren(wrap,pillTxt);
 }
-function isEn(){return (document.documentElement.lang||'tr')!=='tr';}
 
-closeBtn.onclick=()=>{card.classList.remove('show');dlToolbarBtn?.classList.remove('dl-done');};
+const speedMap=new Map();
 
 window.NegativeDownloads={
+ items:[],
+ speedFor(item){
+  const now=Date.now();
+  const prev=speedMap.get(item.id);
+  let bps=0;
+  if(item.state===0){
+   if(prev&&now>prev.t&&item.bytes>=prev.b){
+    const dt=(now-prev.t)/1000;
+    const inst=(item.bytes-prev.b)/Math.max(dt,0.05);
+    bps=prev.bps?prev.bps*0.65+inst*0.35:inst;
+   }else if(prev){
+    bps=prev.bps||0;
+   }
+   if(!prev||now-prev.t>=350){
+    speedMap.set(item.id,{b:item.bytes,t:now,bps});
+   }
+  }else{
+   speedMap.delete(item.id);
+  }
+  return bps;
+ },
+ onList(raw){
+  try{
+   const arr=JSON.parse(raw);
+   if(!Array.isArray(arr))return;
+   this.items=arr.map(item=>({...item,bps:this.speedFor(item)}));
+   this.syncToolbar();
+  }catch{}
+ },
  onUpdate(raw){
   try{
    const d=JSON.parse(raw);
    if(!d)return;
-   clearTimeout(hideTimer);
-   const en=isEn();
-   const fileName=(d.path||'').split(/[\\/]/).pop()||(en?'Download':'İndirilen dosya');
-   nameEl.textContent=fileName;
-   nameEl.title=d.path||fileName;
-   actsEl.replaceChildren();
-
-   /* state: 0 = IN_PROGRESS, 1 = INTERRUPTED, 2 = COMPLETED */
-   if(d.state===0){
-    dlToolbarBtn?.classList.remove('dl-done');
-    dlToolbarBtn?.classList.add('dl-active');
-    statusEl.className='dlc-status';
-    statusEl.textContent=en?'DOWNLOADING...':'İNDİRİLİYOR...';
-    fillEl.classList.remove('done');
-    const pct=d.total>0?Math.min(100,Math.round((d.bytes/d.total)*100)):0;
-    fillEl.style.width=(d.total>0?pct:35)+'%';
-    sizeEl.textContent=fmtBytes(d.bytes)+(d.total>0?' / '+fmtBytes(d.total):'');
-    pctEl.textContent=d.total>0?(pct+'%'):'';
-    const cancelBtn=document.createElement('button');
-    cancelBtn.className='dlc-btn';
-    cancelBtn.textContent=en?'Cancel':'İptal';
-    cancelBtn.onclick=()=>chrome.webview.postMessage('cancel '+d.id);
-    const allBtn=document.createElement('button');
-    allBtn.className='dlc-btn';
-    allBtn.textContent=en?'All Downloads':'Tüm İndirmeler';
-    allBtn.onclick=()=>{card.classList.remove('show');dlToolbarBtn?.click();};
-    actsEl.append(cancelBtn,allBtn);
-    card.classList.add('show');
-   }else if(d.state===2){
-    dlToolbarBtn?.classList.remove('dl-active');
-    dlToolbarBtn?.classList.add('dl-done');
-    statusEl.className='dlc-status done';
-    statusEl.textContent=en?'✓ DOWNLOAD COMPLETE':'✓ İNDİRME TAMAMLANDI';
-    fillEl.classList.add('done');
-    sizeEl.textContent=fmtBytes(d.bytes||d.total);
-    pctEl.textContent='100%';
-    const openBtn=document.createElement('button');
-    openBtn.className='dlc-btn primary';
-    openBtn.textContent=en?'Open File':'Dosyayı Aç';
-    openBtn.onclick=()=>chrome.webview.postMessage('dl-open '+d.id);
-    const dirBtn=document.createElement('button');
-    dirBtn.className='dlc-btn';
-    dirBtn.textContent=en?'Show in Folder':'Klasörde Göster';
-    dirBtn.onclick=()=>chrome.webview.postMessage('dl-reveal '+d.id);
-    actsEl.append(openBtn,dirBtn);
-    card.classList.add('show');
-    hideTimer=setTimeout(()=>dlToolbarBtn?.classList.remove('dl-done'),12000);
-   }else{
-    dlToolbarBtn?.classList.remove('dl-active');
-    statusEl.className='dlc-status err';
-    statusEl.textContent=en?'DOWNLOAD CANCELLED / FAILED':'İNDİRME İPTAL EDİLDİ';
-    fillEl.classList.remove('done');
-    fillEl.style.width='0%';
-    sizeEl.textContent=fmtBytes(d.bytes);
-    pctEl.textContent='';
-    card.classList.add('show');
-    hideTimer=setTimeout(()=>card.classList.remove('show'),3200);
-   }
+   const idx=this.items.findIndex(x=>x.id===d.id);
+   const next={...d,bps:this.speedFor(d)};
+   if(idx>=0)this.items[idx]=next;
+   else this.items.unshift(next);
+   this.syncToolbar(d.state===2);
   }catch{}
+ },
+ syncToolbar(justCompleted=false){
+  ensureRing();
+  if(!dlBtn||!ringFg||!pillTxt)return;
+  const active=this.items.filter(x=>x.state===0);
+  if(active.length>0){
+   clearTimeout(doneTimer);
+   let sumBytes=0,sumTotal=0,known=false;
+   for(const a of active){
+    sumBytes+=Number(a.bytes)||0;
+    if(a.total>0){sumTotal+=Number(a.total);known=true;}
+   }
+   dlBtn.classList.remove('dl-done');
+   dlBtn.classList.add('dl-active');
+   if(known&&sumTotal>0){
+    const pct=Math.min(100,Math.max(0,Math.round((sumBytes/sumTotal)*100)));
+    dlBtn.classList.remove('dl-indet');
+    ringFg.style.strokeDashoffset=String(62.83*(1-pct/100));
+    pillTxt.textContent=pct+'%';
+   }else{
+    dlBtn.classList.add('dl-indet');
+    ringFg.style.strokeDashoffset='42';
+    pillTxt.textContent=active.length>1?(active.length+' ↓'):'↓';
+   }
+  }else if(justCompleted){
+   dlBtn.classList.remove('dl-active','dl-indet');
+   dlBtn.classList.add('dl-done');
+   ringFg.style.strokeDashoffset='0';
+   pillTxt.textContent='✓';
+   clearTimeout(doneTimer);
+   doneTimer=setTimeout(()=>{dlBtn.classList.remove('dl-done');pillTxt.textContent='';},9000);
+  }else{
+   dlBtn.classList.remove('dl-active','dl-indet');
+   if(!dlBtn.classList.contains('dl-done'))pillTxt.textContent='';
+  }
+ },
+ clearDone(){
+  clearTimeout(doneTimer);
+  if(dlBtn&&!dlBtn.classList.contains('dl-active')){
+   dlBtn.classList.remove('dl-done');
+   if(pillTxt)pillTxt.textContent='';
+  }
  }
 };
 })();
