@@ -232,11 +232,7 @@ impl Page {
                     } else if Url::parse(&source).is_ok_and(|url| {
                         url.origin().ascii_serialization() == "https://www.google.com" && url.path() == "/search"
                     }) {
-                        let logo = if cfg!(feature="babaogul") {
-                            crate::ui_assets::BABAOGUL_SEARCH_LOGO_B64
-                        } else {
-                            crate::ui_assets::NEGATIVE_SEARCH_LOGO_B64
-                        };
+                        let logo = crate::ui_assets::NEGATIVE_SEARCH_LOGO_B64;
                         Some(crate::ui_assets::SEARCH_BRAND_JS.replace("__BROWSER_NAME__", crate::BRAND)
                             .replace("__SEARCH_LOGO_BASE64__", logo.trim()))
                     } else { None };
