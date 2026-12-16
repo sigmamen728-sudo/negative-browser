@@ -88,39 +88,6 @@ impl Browser {
          page.set_fingerprint_shield(on);
      }
  }
- "vpn-open"=>self.ui.toggle_vpn_popup(),
- "vpn-state"=>{
-     if self.ui.vpn_open()&&arg.len()<65_536{
-         self.ui.extension_popup.send(&format!("vpn-state {arg}"));
-     }
- }
- "vpn-config"=>{
-     if let Some(vpn) = &self.vpn {
-         let mut parts = arg.splitn(4, '\t');
-         let global_enabled = parts.next() == Some("1");
-         let mode = match parts.next() {
-             Some("custom") => crate::vpn::VpnMode::CustomProxy,
-             Some("smart") => crate::vpn::VpnMode::SmartTunnel,
-             _ => crate::vpn::VpnMode::RemoteRelay,
-         };
-         let upstream = parts.next().unwrap_or("").trim().to_owned();
-         let auto_sites = parts.next().unwrap_or("")
-             .split(',')
-             .filter_map(crate::vpn::normalize_domain)
-             .collect();
-         vpn.update_config(crate::vpn::VpnConfig { global_enabled, mode, upstream, auto_sites });
-     }
- }
- "vpn-rotate"=>{
-     if let Some(vpn) = &self.vpn {
-         vpn.rotate_relay();
-     }
- }
- "vpn-refresh"=>{
-     if let Some(vpn) = &self.vpn {
-         vpn.refresh_relays();
-     }
- }
  "brave-act"=>{
      self.ui.send(&format!("brave-act:{arg}"));
  }
@@ -500,7 +467,7 @@ impl Browser {
  let Some(page)=page else{
  if op=="permission"{self.ui.send("notice:Site izinleri için bir sayfa açın.");return true;}
  let first=self.tools.waiting.is_empty(); self.tools.waiting.push(format!("{op} {arg}"));
- if first{let result=if let Some(env)=&self.env{web::start_page(env,hwnd,0,None)}else if self.env_pending{Ok(())}else{self.env_pending=true;web::start_environment(hwnd,&self.profile,self.vpn.as_ref().map(|v|v.port))};
+ if first{let result=if let Some(env)=&self.env{web::start_page(env,hwnd,0,None)}else if self.env_pending{Ok(())}else{self.env_pending=true;web::start_environment(hwnd,&self.profile)};
  if let Err(err)=result{self.env_pending=false;self.tools.waiting.clear();self.ui.send(&format!("extstatus:Profil açılamadı: {err}"));}}return true;};
  let result=(||->windows::core::Result<()>{
  let profile=page.core.cast::<ICoreWebView2_13>()?.Profile()?;
