@@ -42,17 +42,21 @@ impl Drop for Popup {
     }
 }
 
-pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
+pub fn start_environment(hwnd: HWND, profile: &Path, proxy_port: Option<u16>) -> Result<()> {
     let directory: Vec<_> = profile.as_os_str().encode_wide().chain(Some(0)).collect();
     let ready = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |result, env| {
         post(hwnd, Event::Environment(result.and_then(|()| env.ok_or(Error::from(E_POINTER)))));
         Ok(())
     }));
     let opts=CoreWebView2EnvironmentOptions::default();
+    let mut browser_args = "--enable-gpu-rasterization --enable-zero-copy --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".to_owned();
+    if let Some(port) = proxy_port {
+        browser_args.push_str(&format!(
+            " --proxy-server=http://127.0.0.1:{port} --proxy-bypass-list=localhost;127.0.0.1;<local>"
+        ));
+    }
     unsafe{
-        opts.set_additional_browser_arguments(
-            "--enable-gpu-rasterization --enable-zero-copy --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
-        );
+        opts.set_additional_browser_arguments(browser_args);
         opts.set_are_browser_extensions_enabled(true);
     }
     let opts:ICoreWebView2EnvironmentOptions=opts.into();
@@ -223,6 +227,13 @@ impl Page {
                     let source = take_pwstr(source);
                     if source.starts_with("https://") || source.starts_with("http://") {
                         execute(&sender, crate::visual_editor::AUTO_RESTORE_SCRIPT);
+                        if content_options.fingerprint_shield.get() {
+                            if let Ok(u) = Url::parse(&source) {
+                                if !u.host_str().is_some_and(crate::page_speed::is_shield_disabled) {
+                                    execute(&sender, crate::page_speed::FINGERPRINT_SHIELD_JS);
+                                }
+                            }
+                        }
                         if content_options.lazy_images.get() {
                             execute(&sender, crate::ui_assets::LAZY_IMAGES_JS);
                         }
@@ -361,6 +372,10 @@ impl Page {
     pub fn set_speed_options(&self, blocking: u8, lazy_images: bool) {
         self.options.blocking.set(blocking);
         self.options.lazy_images.set(lazy_images);
+    }
+
+    pub fn set_fingerprint_shield(&self, enabled: bool) {
+        self.options.fingerprint_shield.set(enabled);
     }
 
     pub fn preconnect(&self, origin: &str) {
