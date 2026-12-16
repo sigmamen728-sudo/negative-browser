@@ -17,6 +17,7 @@ mod crab_intro;
 mod updater;
 mod downloads_ui;
 mod store_fetch;
+mod vpn;
 mod ui_assets;
 const BRAND: &str = "NEGATIVE";
 const WINDOW_TITLE: windows::core::PCWSTR = w!("NEGATIVE");
@@ -274,6 +275,8 @@ struct Browser {
     lazy_images: bool,
     preconnect: bool,
     password_autosave: bool,
+    fingerprint_shield: bool,
+    vpn: Option<vpn::VpnEngine>,
 }
 
 impl Browser {
@@ -285,10 +288,12 @@ impl Browser {
             tools:Default::default(), background:None, background_enabled:false,
             recent_loads:std::collections::VecDeque::with_capacity(12),load_failures:0,row_buffer:String::new(),
             tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, password_autosave:!private_session(),
+            fingerprint_shield: true, vpn: vpn::VpnEngine::start().ok(),
             saver: Saver::Balanced, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
         };
         if cfg!(feature="clean-release") {
-            browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile).is_ok();
+            let proxy_port = browser.vpn.as_ref().map(|v| v.port);
+            browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile,proxy_port).is_ok();
         }
         if !browser.env_pending {
             let _=ui::environment(browser.ui.hwnd,&browser.profile.join("Interface"));
@@ -457,7 +462,8 @@ impl Browser {
                     Err(error) => self.fail_start(index, error),
                 }
             } else {
-                match web::start_environment(self.ui.hwnd, &self.profile) {
+                let proxy_port = self.vpn.as_ref().map(|v| v.port);
+                match web::start_environment(self.ui.hwnd, &self.profile, proxy_port) {
                     Ok(()) => self.env_pending = true,
                     Err(error) => self.environment_failed(error),
                 }
@@ -983,6 +989,7 @@ impl Browser {
                     match result {
                         Ok(page) => {
                             page.set_speed_options(self.blocking, self.lazy_images);
+                            page.set_fingerprint_shield(self.fingerprint_shield);
                             page.set_password_autosave(self.password_autosave);
                             page.set_safe_browsing(self.safe_browsing);
                             self.sync_permission_rules(&page);
@@ -1300,6 +1307,12 @@ impl Browser {
         data.append_pair("home",if home{"1"}else{"0"});
         data.append_pair("stats",&format!("{}|{}|{}",self.tools.pages,self.tools.total_load_ms,self.tabs.iter().filter(|t|t.sleep==Sleep::Asleep).count()));
         data.append_pair("failed",&self.load_failures.to_string());
+        data.append_pair("blocked",&page_speed::blocked_total().to_string());
+        let active_host = self.tabs.get(self.active).and_then(|t| hostname(&t.url)).unwrap_or_default();
+        let (vpn_on, vpn_auto) = self.vpn.as_ref().map(|v| v.should_tunnel_host(&active_host)).unwrap_or((false, false));
+        let vpn_code = if vpn_auto && !self.vpn.as_ref().is_some_and(|v| v.config().global_enabled) { "2" } else if vpn_on { "1" } else { "0" };
+        data.append_pair("vpn", vpn_code);
+        data.append_pair("vpn_count", &self.vpn.as_ref().map(|v| v.tunneled_connections()).unwrap_or(0).to_string());
         use std::fmt::Write as _;
         for (host,ms) in &self.recent_loads{
             self.row_buffer.clear();
