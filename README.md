@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>100% Pure Rust, Lightweight, Liquid Glass Browser for Windows &amp; macOS</strong><br/>
-  Built with native Win32/WebView2 &amp; Cocoa/WebKit Ã¢â‚¬â€ zero Electron, zero Node.js runtime, zero bloat.
+  Built with native Win32/WebView2 &amp; Cocoa/WebKit ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â zero Electron, zero Node.js runtime, zero bloat.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 | Platform | File | Size | SHA-256 |
 | --- | --- | --- | --- |
-| **Windows (x64 Installer)** | [NEGATIVE-v1.2.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-Setup.exe) | 3.00 MB | `bc2002a01f4d036d927dab0db70dec5e2a46f98ad57f9fae99812f513f240dc9` |
+| **Windows (x64 Installer)** | [NEGATIVE-v1.2.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-Setup.exe) | 3.00 MB | `1d54b9cb23a7e9a066c42e779ca5c8898559f8801815b26234b96d219445a931` |
 | **macOS (Apple Silicon)** | [NEGATIVE-v1.2.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-macOS-aarch64.dmg) | 802 KB | `f95ad8ddd41968752f071ec5c278a050c4ab0215eb0a7f1bc62f7f029c6f7a51` |
 | **Source Code (100% Rust)** | [NEGATIVE-v1.2.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.2.0/NEGATIVE-v1.2.0-source.zip) | ~615 KB | [View on Releases](https://github.com/sigmamen728-sudo/negative-browser/releases/tag/v1.2.0) |
 
@@ -40,7 +40,7 @@
   - **Per-Website Auto-VPN**: Add domains (e.g., `discord.com`, `roblox.com`, `wikipedia.org`) or toggle 1-click Auto-VPN for the active site so the tunnel activates automatically only on those sites.
 - **Liquid Glass Optics**: Real-time refraction, dual-ring specular bevels, 4 presets (`Regular`, `Clear`, `Thick`, `Lens`), and damped-spring tab transitions.
 - **Brave/Chrome-Style Downloads**: Native Save-As prompt, live circular progress ring + percentage in the toolbar, and a floating Downloads bubble with speed, ETA, Pause/Resume/Cancel, Open File, and Show in Folder.
-- **No-Code Visual Website Editor (Beta)**: Right-click any page Ã¢â€ â€™ **DÃƒÂ¼zenle (Beta)** (`Ctrl+Shift+E`) to edit text, colors, images, drag-and-drop ready elements, and local WordPress blocks without modifying the live server.
+- **No-Code Visual Website Editor (Beta)**: Right-click any page ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ **DÃƒÆ’Ã‚Â¼zenle (Beta)** (`Ctrl+Shift+E`) to edit text, colors, images, drag-and-drop ready elements, and local WordPress blocks without modifying the live server.
 - **SHA-256 Verified Auto-Updater**: Checks GitHub Releases in the background, verifies installer SHA-256 in pure Rust before execution, and offers 1-click upgrades.
 
 ---
@@ -52,7 +52,7 @@ NEGATIVE is an independent, 100% open-source project and does not yet have a pai
 **How to verify & run safely:**
 1. Check the SHA-256 hash above against your downloaded file (`Get-FileHash NEGATIVE-v1.2.0-Setup.exe -Algorithm SHA256` on Windows, or `shasum -a 256 NEGATIVE-v1.2.0-macOS-aarch64.dmg` on macOS).
 2. Inspect the full 100% Rust source code in this repository or build it yourself using the commands below.
-3. **Windows**: Click **More info Ã¢â€ â€™ Run anyway** on the SmartScreen prompt.
+3. **Windows**: Click **More info ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ Run anyway** on the SmartScreen prompt.
 4. **macOS**: Drag `NEGATIVE.app` into `/Applications`, then run:
    ```bash
    xattr -cr /Applications/NEGATIVE.app
