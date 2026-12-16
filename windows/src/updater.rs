@@ -89,9 +89,10 @@ fn extract_windows_setup_asset(json: &str) -> Option<(String, String)> {
             if lower.starts_with("https://github.com/sigmamen728-sudo/negative-browser/releases/download/")
                 && lower.ends_with(".exe")
             {
-                // Look back within the same JSON asset object (between preceding '{' and current url) for "digest":"sha256:..."
+                // Search the entire JSON asset object `{ ... }` so key order changes never break SHA-256 lookup
                 let obj_start = json[..abs].rfind('{').unwrap_or(0);
-                let obj_slice = &json[obj_start..abs];
+                let obj_end = json[abs..].find('}').map(|p| abs + p + 1).unwrap_or(json.len());
+                let obj_slice = &json[obj_start..obj_end];
                 let sha = extract_json_str(obj_slice, "digest")
                     .and_then(|d| d.strip_prefix("sha256:").map(str::to_ascii_lowercase))
                     .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
