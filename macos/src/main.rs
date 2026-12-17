@@ -562,7 +562,7 @@ fn main() -> wry::Result<()> {
     let mut downloads: Vec<DownloadItem> = Vec::new();
     let dl_counter = Arc::new(std::sync::atomic::AtomicU64::new(1));
 
-    let page_bounds = |window: &Window, bookmarks: bool, chromeless: bool, editor: bool, focus: bool| -> Rect {
+    fn page_bounds(window: &Window, bookmarks: bool, chromeless: bool, editor: bool, focus: bool) -> Rect {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let top = if chromeless {
             0.0
@@ -583,7 +583,7 @@ fn main() -> wry::Result<()> {
             position: LogicalPosition::new(left, top).into(),
             size: LogicalSize::new((right - left).max(1.0), (s.height - top).max(1.0)).into(),
         }
-    };
+    }
 
     let layout = |window: &Window,
                   shell: &WebView,
