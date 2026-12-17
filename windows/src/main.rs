@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 #![allow(dead_code)]
 
+mod compat;
 mod monitor;
 mod background;
 mod extension_popup;
@@ -50,7 +51,6 @@ use windows::{
             LibraryLoader::GetModuleHandleW,
         },
         UI::{
-            HiDpi::{GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2},
             Input::KeyboardAndMouse::*,
             WindowsAndMessaging::*,
         },
@@ -1391,7 +1391,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         if GetWindowRect(hwnd, &mut rect).is_ok() {
             let x = (lp.0 & 0xffff) as i16 as i32;
             let y = ((lp.0 >> 16) & 0xffff) as i16 as i32;
-            let border = (8 * GetDpiForWindow(hwnd).max(96) as i32) / 96;
+            let border = (8 * compat::dpi_for_window(hwnd).max(96)) / 96;
             let left = x < rect.left + border;
             let right = x >= rect.right - border;
             let top = y < rect.top + border;
@@ -1412,7 +1412,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
     if msg == WM_GETMINMAXINFO {
         let info = &mut *(lp.0 as *mut MINMAXINFO);
-        let dpi = GetDpiForWindow(hwnd).max(96) as i32;
+        let dpi = compat::dpi_for_window(hwnd).max(96);
         info.ptMinTrackSize.x = 640 * dpi / 96;
         info.ptMinTrackSize.y = 360 * dpi / 96;
         let has_frame = (GetWindowLongW(hwnd, GWL_STYLE) & (WS_THICKFRAME.0 as i32)) != 0;
@@ -1531,7 +1531,7 @@ pub(crate) unsafe fn apply_window_backdrop(hwnd: HWND, mode: u8, dark: bool) {
     let _ = DwmSetWindowAttribute(hwnd, 38, &backdrop, 4);
 }
 unsafe fn run() -> Result<()> {
-    let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    compat::enable_dpi_awareness();
     let default_profile=default_profile();
     let (launch_profile, initial)=startup_options(&default_profile);
     let identity=jump_list::Identity::new(&launch_profile,&default_profile).ok();
