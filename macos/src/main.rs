@@ -626,7 +626,7 @@ fn main() -> wry::Result<()> {
             if popup_kind == PopupKind::None {
                 let _ = pv.set_visible(false);
             } else {
-                let (w, h, ptop, right) = match popup_kind {
+                let (w, h, ptop, right): (f64, f64, f64, f64) = match popup_kind {
                     PopupKind::Extensions => (350.0, 360.0, 88.0, 8.0),
                     PopupKind::BrowserMenu => (286.0, 440.0, 88.0, 8.0),
                     PopupKind::BookmarksOverflow => (310.0, 388.0, 120.0, 8.0),
