@@ -7,9 +7,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  windows:
-    name: Windows (x86_64 MSVC)
+  windows-x64:
+    name: Windows x64 (64-bit)
     runs-on: windows-latest
     defaults:
       run:
@@ -22,17 +26,77 @@ jobs:
       - name: Run unit tests
         run: cargo test --target x86_64-pc-windows-msvc
       - name: Build release binary
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --target x86_64-pc-windows-msvc --features clean-release
-      - name: Print SHA-256
+      - name: Stage portable & print SHA-256
         shell: pwsh
-        run: Get-FileHash target/x86_64-pc-windows-msvc/release/negative.exe -Algorithm SHA256
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-x64-portable.exe -Force
+          Get-FileHash dist\NEGATIVE-v1.4.0-windows-x64-portable.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: NEGATIVE-windows-x64
-          path: windows/target/x86_64-pc-windows-msvc/release/negative.exe
+          name: NEGATIVE-windows-x64-portable
+          path: windows/dist/NEGATIVE-v1.4.0-windows-x64-portable.exe
+
+  windows-x86:
+    name: Windows x86 (32-bit / Win7 Beta)
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-pc-windows-msvc
+      - name: Build 32-bit release binary
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --target i686-pc-windows-msvc --features clean-release
+      - name: Stage portable & print SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\i686-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe -Force
+          Get-FileHash dist\NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEGATIVE-windows-x86-32bit-beta
+          path: windows/dist/NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe
+
+  windows-arm64:
+    name: Windows ARM64 (64-bit)
+    runs-on: windows-11-arm
+    continue-on-error: true
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - name: Build ARM64 release binary
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --target aarch64-pc-windows-msvc --features clean-release
+      - name: Stage portable & print SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\aarch64-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-arm64.exe -Force
+          Get-FileHash dist\NEGATIVE-v1.4.0-windows-arm64.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEGATIVE-windows-arm64
+          path: windows/dist/NEGATIVE-v1.4.0-windows-arm64.exe
 
   macos:
-    name: macOS (Apple Silicon ARM64)
+    name: macOS (Apple Silicon + Intel + Universal)
     runs-on: macos-latest
     defaults:
       run:
@@ -41,14 +105,132 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
-      - name: Build macOS DMG with AppIcon
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build Apple Silicon, Intel & Universal DMGs
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: |
           chmod +x build-dmg.sh
           ./build-dmg.sh aarch64-apple-darwin
+          ./build-dmg.sh x86_64-apple-darwin
+          ./build-dmg.sh universal
       - name: Print SHA-256
-        run: shasum -a 256 dist/NEGATIVE-v1.3.0-macOS-aarch64.dmg
+        run: shasum -a 256 dist/NEGATIVE-v1.4.0-macOS-*.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: NEGATIVE-macos-aarch64-dmg
-          path: macos/dist/NEGATIVE-v1.3.0-macOS-aarch64.dmg
+          name: NEGATIVE-macos-dmgs
+          path: macos/dist/NEGATIVE-v1.4.0-macOS-*.dmg
+
+  linux-x64:
+    name: Linux x86_64 (64-bit Beta)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: macos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK3 & WebKitGTK deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Linux x86_64 binary
+        run: cargo build --release
+      - name: Package tar.gz
+        run: |
+          mkdir -p dist/pkg
+          cp target/release/negative-macos dist/pkg/negative
+          chmod +x dist/pkg/negative
+          tar -czf dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz -C dist/pkg negative
+          sha256sum dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEGATIVE-linux-x86_64-beta
+          path: macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
+
+  linux-arm64:
+    name: Linux ARM64 (64-bit Beta)
+    runs-on: ubuntu-24.04-arm
+    continue-on-error: true
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: macos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK3 & WebKitGTK deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Linux ARM64 binary
+        run: cargo build --release
+      - name: Package tar.gz
+        run: |
+          mkdir -p dist/pkg
+          cp target/release/negative-macos dist/pkg/negative
+          chmod +x dist/pkg/negative
+          tar -czf dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz -C dist/pkg negative
+          sha256sum dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEGATIVE-linux-aarch64-beta
+          path: macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
+
+  freebsd-x64:
+    name: FreeBSD x86_64 (Beta)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in FreeBSD VM
+        id: bsd
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          mem: 4096
+          prepare: |
+            pkg install -y rust pkgconf webkit2-gtk3 gtk3
+          run: |
+            cd macos
+            cargo build --release
+            mkdir -p dist/pkg
+            cp target/release/negative-macos dist/pkg/negative
+            chmod +x dist/pkg/negative
+            tar -czf dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz -C dist/pkg negative
+            sha256 dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: steps.bsd.outcome == 'success'
+        with:
+          name: NEGATIVE-freebsd-x86_64-beta
+          path: macos/dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz
+
+  linux-x86:
+    name: Linux x86 (32-bit Beta)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Linux i686 binary in 32-bit Debian container
+        run: |
+          docker run --rm --platform linux/386 -v "$PWD:/work" -w /work/macos i386/debian:bookworm bash -lc '
+            set -euo pipefail
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y curl ca-certificates build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
+            curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            export PATH="$HOME/.cargo/bin:$PATH"
+            cargo build --release --target i686-unknown-linux-gnu
+            mkdir -p dist/pkg
+            cp target/i686-unknown-linux-gnu/release/negative-macos dist/pkg/negative
+            chmod +x dist/pkg/negative
+            tar -czf dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz -C dist/pkg negative
+            sha256sum dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEGATIVE-linux-i686-32bit-beta
+          path: macos/dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz
