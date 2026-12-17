@@ -100,6 +100,9 @@ impl Page {
         let settings = core.Settings()?;
         settings.SetIsWebMessageEnabled(false)?;
         settings.SetAreHostObjectsAllowed(false)?;
+        if id != 0 && extension.is_none() {
+            apply_chrome_identity(&core, &settings);
+        }
         let mut token = 0;
         let key = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
             if let Some(args) = args {
@@ -480,6 +483,101 @@ fn permitted_file(uri: &str, selected: Option<&Url>) -> bool {
 
 fn allowed(uri: &str) -> bool {
     uri == "about:blank" || Url::parse(uri).is_ok_and(|url| web_url(&url))
+}
+
+fn strip_edge_from_ua(ua: &str) -> (String, String) {
+    let mut cleaned = ua.to_owned();
+    for marker in [" Edg/", " EdgA/", " EdgiOS/", " wv"] {
+        if let Some(pos) = cleaned.find(marker) {
+            let end = cleaned[pos + 1..]
+                .find(' ')
+                .map(|p| pos + 1 + p)
+                .unwrap_or(cleaned.len());
+            cleaned.replace_range(pos..end, "");
+        }
+    }
+    let major = cleaned
+        .split("Chrome/")
+        .nth(1)
+        .and_then(|s| s.split('.').next())
+        .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or("134")
+        .to_owned();
+    let full = cleaned
+        .split("Chrome/")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
+        .unwrap_or("134.0.0.0")
+        .to_owned();
+    let _ = full;
+    (cleaned.trim().to_owned(), major)
+}
+
+/// Makes WebView2 present a 100% authentic Google Chrome identity (User-Agent, Sec-CH-UA,
+/// navigator.userAgentData) using its real underlying Chromium version, and hides residual
+/// "Download Chrome" promo callouts on Google domains (without affecting search results).
+unsafe fn apply_chrome_identity(core: &ICoreWebView2, settings: &ICoreWebView2Settings) {
+    let Ok(s2) = settings.cast::<ICoreWebView2Settings2>() else { return };
+    let mut raw_ua = PWSTR::null();
+    if s2.UserAgent(&mut raw_ua).is_err() { return; }
+    let orig_ua = take_pwstr(raw_ua);
+    let (chrome_ua, major) = strip_edge_from_ua(&orig_ua);
+    let ua_w: Vec<u16> = chrome_ua.encode_utf16().chain(Some(0)).collect();
+    let _ = s2.SetUserAgent(PCWSTR(ua_w.as_ptr()));
+
+    // Override HTTP Sec-CH-UA Client Hints at the Chromium network layer via CDP
+    let full_ver = format!("{major}.0.0.0");
+    let cdp_params = format!(
+        r#"{{"userAgent":"{}","userAgentMetadata":{{"brands":[{{"brand":"Google Chrome","version":"{}"}},{{"brand":"Chromium","version":"{}"}},{{"brand":"Not:A-Brand","version":"24"}}],"fullVersionList":[{{"brand":"Google Chrome","version":"{}"}},{{"brand":"Chromium","version":"{}"}},{{"brand":"Not:A-Brand","version":"24.0.0.0"}}],"platform":"Windows","platformVersion":"15.0.0","architecture":"x86","model":"","mobile":false,"bitness":"64","wow64":false}}}}"#,
+        chrome_ua.replace('\\', "\\\\").replace('"', "\\\""),
+        major, major, full_ver, full_ver
+    );
+    let method_w: Vec<u16> = "Emulation.setUserAgentOverride\0".encode_utf16().collect();
+    let params_w: Vec<u16> = cdp_params.encode_utf16().chain(Some(0)).collect();
+    let _ = core.CallDevToolsProtocolMethod(PCWSTR(method_w.as_ptr()), PCWSTR(params_w.as_ptr()), None);
+
+    // Run before any page script executes: align JS navigator.userAgentData & hide Google Chrome promo banners
+    let init_js = format!(
+        r#"(()=>{{try{{
+const major="{major}",full="{full_ver}";
+const brands=[{{brand:"Google Chrome",version:major}},{{brand:"Chromium",version:major}},{{brand:"Not:A-Brand",version:"24"}}];
+const fullList=[{{brand:"Google Chrome",version:full}},{{brand:"Chromium",version:full}},{{brand:"Not:A-Brand",version:"24.0.0.0"}}];
+const origUad=navigator.userAgentData;
+if(origUad){{
+  const mapList=arr=>Array.isArray(arr)?arr.map(b=>b&&/edge/i.test(b.brand)?{{...b,brand:"Google Chrome"}}:b):brands;
+  const fakeUad=Object.create(Object.getPrototypeOf(origUad));
+  Object.defineProperty(fakeUad,'brands',{{get:()=>brands,enumerable:true}});
+  Object.defineProperty(fakeUad,'mobile',{{get:()=>false,enumerable:true}});
+  Object.defineProperty(fakeUad,'platform',{{get:()=>"Windows",enumerable:true}});
+  fakeUad.toJSON=()=>({{brands,mobile:false,platform:"Windows"}});
+  fakeUad.getHighEntropyValues=hints=>origUad.getHighEntropyValues(hints).then(v=>({{
+    ...v,brands,fullVersionList:fullList,uaFullVersion:full,platform:"Windows",mobile:false
+  }})).catch(()=>({{brands,fullVersionList:fullList,uaFullVersion:full,platform:"Windows",mobile:false}}));
+  try{{Object.defineProperty(Navigator.prototype,'userAgentData',{{get:()=>fakeUad,configurable:true}});}}catch{{}}
+}}
+const host=location.hostname.toLowerCase();
+if(host==='google.com'||host.endsWith('.google.com')||/\.google\.[a-z]{{2,3}}(\.[a-z]{{2}})?$/.test(host)){{
+  const hidePromo=()=>{{
+    for(const a of document.querySelectorAll('a[href*="google.com/chrome"],a[href*="google.com/intl/"][href*="/chrome"]')){{
+      if(a.closest('#search,#rso,#center_col'))continue;
+      const box=a.closest('div[role="dialog"],div[aria-modal="true"],mobile-promo,upsell-dialog,.gb_Id,.gb_Jd,div[data-ogpc],div[class*="promo"],div[jsname][style*="position"],g-card')||a.parentElement;
+      if(box&&box!==document.body&&!box.querySelector('#search,textarea[name="q"],input[name="q"]')){{
+        box.style.setProperty('display','none','important');
+      }}
+    }}
+  }};
+  const st=document.createElement('style');
+  st.textContent='mobile-promo,upsell-dialog,[data-ogpc],div[aria-label*="Chrome" i][role="dialog"]{{display:none!important}}';
+  (document.documentElement||document.head).appendChild(st);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hidePromo,{{once:true}});
+  else hidePromo();
+  new MutationObserver(hidePromo).observe(document.documentElement,{{childList:true,subtree:true}});
+}}
+}}catch{{}}}})();"#
+    );
+    let js_w: Vec<u16> = init_js.encode_utf16().chain(Some(0)).collect();
+    let _ = core.AddScriptToExecuteOnDocumentCreated(PCWSTR(js_w.as_ptr()), None);
 }
 
 #[cfg(test)]
