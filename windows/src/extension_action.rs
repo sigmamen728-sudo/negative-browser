@@ -7,7 +7,7 @@ use windows::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Gdi::{ClientToScreen, GetStockObject, HBRUSH, BLACK_BRUSH, UpdateWindow},
         System::LibraryLoader::GetModuleHandleW,
-        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+        UI::WindowsAndMessaging::*,
     },
 };
 
@@ -34,7 +34,7 @@ impl ExtensionAction {
         self.window = CreateWindowExW(WS_EX_TOOLWINDOW, class, PCWSTR(title.as_ptr()),
             WS_POPUP | WS_CAPTION | WS_SYSMENU, 0, 0, 1, 1,
             Some(owner), None, Some(instance), None)?;
-        SetWindowLongPtrW(self.window, GWLP_USERDATA, owner.0 as isize);
+        crate::compat::set_window_long_ptr(self.window, GWLP_USERDATA, owner.0 as isize);
         place(self.window, owner, 380, 560);
         let dark = 1i32;
         let _ = crate::DwmSetWindowAttribute(self.window, 20, &dark, 4);
@@ -80,7 +80,7 @@ fn wide(text: &str) -> Vec<u16> { text.encode_utf16().chain(Some(0)).collect() }
 unsafe fn place(window: HWND, owner: HWND, width: i32, height: i32) {
     let mut client = RECT::default();
     if GetClientRect(owner, &mut client).is_err() { return; }
-    let dpi = GetDpiForWindow(owner).max(96) as i32;
+    let dpi = crate::compat::dpi_for_window(owner).max(96);
     let top = 94 * dpi / 96;
     let width = (width*dpi/96).min(client.right.saturating_sub(16)).max(1);
     let height = ((height+32)*dpi/96).min(client.bottom.saturating_sub(top+8)).max(1);
@@ -91,7 +91,7 @@ unsafe fn place(window: HWND, owner: HWND, width: i32, height: i32) {
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_CLOSE || (msg == WM_ACTIVATE && (wp.0 & 0xffff) == WA_INACTIVE as usize && IsWindowVisible(hwnd).as_bool()) {
-        let owner = HWND(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut _);
+        let owner = HWND(crate::compat::get_window_long_ptr(hwnd, GWLP_USERDATA) as *mut _);
         if !owner.0.is_null() { post(owner, Event::CloseExtensionAction(hwnd)); }
         return LRESULT(0);
     }
