@@ -85,7 +85,7 @@ pub const ULTIMATE_HTML: &str = r####"<style>
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,appearanceMode:'auto',launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -143,7 +143,18 @@ function activeThemePalette(){
  const pal=useLight?(def.light||def.dark):(def.dark||def.light);
  return pal?{...pal,accent:cfg.theme||pal.accent,isLight:useLight}:null;
 }
+function systemPrefersLight(){
+ if(typeof window.__negSystemLight==='boolean')return window.__negSystemLight;
+ return !!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches);
+}
+function resolvedLight(){
+ const m=cfg.appearanceMode||'auto';
+ if(m==='light')return true;
+ if(m==='dark')return false;
+ return systemPrefersLight();
+}
 function applyTheme(){
+ if((cfg.appearanceMode||'auto')==='auto')cfg.light=resolvedLight();
  const def=getThemeDef();
  const pal=activeThemePalette();
  const style=UI_STYLES.some(s=>s[0]===cfg.uiStyle)?cfg.uiStyle:'classic';
@@ -180,8 +191,15 @@ function applyTheme(){
  document.body.style.setProperty('--glass-rad',rad+'px');
  document.body.style.setProperty('--glass-tint',tint);
  const backdropMode=style==='liquid'?(cfg.glassBackdrop||'acrylic'):style==='fluent'?'mica':'classic';
- send('backdrop '+backdropMode+' '+(isLight?'0':'1'));
+ send('backdrop '+backdropMode+' '+(isLight?'0':'1')+' '+((cfg.appearanceMode||'auto')==='auto'?'1':'0'));
  window.NegativeLiquidGlass?.sync(cfg,isLight);
+ if(!window.__negThemeMediaBound&&window.matchMedia){
+  window.__negThemeMediaBound=true;
+  const mq=window.matchMedia('(prefers-color-scheme: light)');
+  const onSys=()=>{if((cfg.appearanceMode||'auto')==='auto'){cfg.light=systemPrefersLight();applyTheme();}};
+  if(mq.addEventListener)mq.addEventListener('change',onSys);
+  window.__negSetSystemTheme=(l)=>{window.__negSystemLight=!!l;onSys();};
+ }
 }
 const names=['Sekme radarı','Komut paleti','Çalışma alanları','İndirmeler','Performans','Ağ izleme','Notlar ve pano','Yer işaretleri','Site profilleri','Ayarlar','İzin merkezi','Eklentiler','Geçmiş','Hakkında','İstatistikler','Sekme görev yöneticisi','Site yayını','Şifre yöneticisi','Okuma listesi','Gizlilik merkezi','Tarayıcı profilleri','Klavye kısayolları'];
 function el(tag,txt='',cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
@@ -414,7 +432,7 @@ function browserSettings() {
     toggle(tr('Kısa açılış animasyonu','Short startup animation'),'launchIntro');
     toggle(tr('Gezinme geçmişi ve aramaları kaydet','Save browsing and search history'),'saveHistory');
     toggle(tr('Son oturumun sekmelerini kaydet','Save last session tabs'),'keepSession');
-    choice(tr('Görünüm','Appearance'),'light',[[false,tr('Koyu','Dark')],[true,tr('Açık','Light')]],value=>value==='true');
+    choice(tr('Görünüm','Appearance'),'appearanceMode',[['auto',tr('Otomatik (Sistem)','Auto (System)')],['dark',tr('Koyu','Dark')],['light',tr('Açık','Light')]],value=>{cfg.light=value==='light'?true:value==='dark'?false:systemPrefersLight();return value;});
     choice(tr('Arayüz stili','Interface style'),'uiStyle',UI_STYLES.map(([value,a,b])=>[value,tr(a,b)]));
     const glassWrap=el('div','','line theme-section');
     const glassHead=el('div','','theme-section-head');
@@ -517,8 +535,8 @@ function browserSettings() {
         card.append(swatches,el('span',item.name,'theme-name'),el('span',tr(item.descTr,item.descEn),'theme-desc'));
         card.onclick=()=>{
             cfg.colorTheme=item.id;
-            if(item.mode==='light')cfg.light=true;
-            else if(item.mode==='dark')cfg.light=false;
+            if(item.mode==='light'){cfg.light=true;cfg.appearanceMode='light';}
+            else if(item.mode==='dark'){cfg.light=false;cfg.appearanceMode='dark';}
             if(item.id==='classic'){
                 cfg.theme=ACCENT;
             }else{
@@ -972,8 +990,8 @@ function welcome(first){
             b.append(dot,document.createTextNode(item.name));
             b.onclick=()=>{
                 cfg.colorTheme=item.id;
-                if(item.mode==='light')cfg.light=true;
-                else if(item.mode==='dark')cfg.light=false;
+                if(item.mode==='light'){cfg.light=true;cfg.appearanceMode='light';}
+                else if(item.mode==='dark'){cfg.light=false;cfg.appearanceMode='dark';}
                 const pal=item.id==='classic'?null:(item.dark||item.light);
                 cfg.theme=pal?.accent||ACCENT;
                 applyTheme();paint();
