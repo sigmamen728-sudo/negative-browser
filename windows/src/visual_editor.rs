@@ -5,11 +5,16 @@
 //! Supports visual text/image/style editing, deleting/duplicating/reordering elements,
 //! ready-made UI blocks, and WordPress.org plugin search/install + Gutenberg blocks.
 
+#[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+#[cfg(target_os = "windows")]
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "windows")]
 use std::process::Command;
+#[cfg(target_os = "windows")]
 use windows::Win32::Foundation::HWND;
 
+#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn json_escape(s: &str) -> String {
@@ -34,6 +39,7 @@ pub fn build_inject_payload(css: &str, js: &str) -> String {
     format!("{{\"css\":{},\"js\":{}}}", json_escape(css), json_escape(js))
 }
 
+#[cfg(target_os = "windows")]
 fn percent_encode(input: &str) -> String {
     let mut out = String::new();
     for b in input.bytes() {
@@ -48,6 +54,7 @@ fn percent_encode(input: &str) -> String {
     out
 }
 
+#[cfg(target_os = "windows")]
 pub fn spawn_wp_search(hwnd: HWND, query: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
@@ -68,6 +75,7 @@ pub fn spawn_wp_search(hwnd: HWND, query: String) {
     });
 }
 
+#[cfg(target_os = "windows")]
 fn collect_assets(dir: &Path, css: &mut String, js: &mut String, depth: u8) {
     if depth > 4 || (css.len() > 110_000 && js.len() > 110_000) {
         return;
@@ -104,6 +112,7 @@ fn collect_assets(dir: &Path, css: &mut String, js: &mut String, depth: u8) {
     }
 }
 
+#[cfg(target_os = "windows")]
 pub fn spawn_wp_install(hwnd: HWND, profile: PathBuf, slug: String, name: String, url: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
