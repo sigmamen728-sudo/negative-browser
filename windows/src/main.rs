@@ -1365,6 +1365,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         PostQuitMessage(0);
         return LRESULT(0);
     }
+    if msg == WM_NCACTIVATE {
+        let no_border = 0xFFFFFFFEu32 as i32; // DWMWA_COLOR_NONE
+        let _ = DwmSetWindowAttribute(hwnd, 34, &no_border, 4);
+        return LRESULT(1);
+    }
+    if msg == WM_ACTIVATE {
+        let no_border = 0xFFFFFFFEu32 as i32;
+        let _ = DwmSetWindowAttribute(hwnd, 34, &no_border, 4);
+    }
     if msg == WM_NCCALCSIZE && wp.0 != 0 {
         let params = &mut *(lp.0 as *mut NCCALCSIZE_PARAMS);
         let has_frame = (GetWindowLongW(hwnd, GWL_STYLE) & (WS_THICKFRAME.0 as i32)) != 0;
