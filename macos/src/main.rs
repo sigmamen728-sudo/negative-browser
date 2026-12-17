@@ -1,9 +1,30 @@
+#![allow(dead_code, unused_imports, unused_variables)]
+
+#[path = "../../windows/src/ui_assets.rs"]
+mod ui_assets;
+#[path = "../../windows/src/liquid_glass.rs"]
+mod liquid_glass;
+#[path = "../../windows/src/crab_intro.rs"]
+mod crab_intro;
+#[path = "../../windows/src/visual_editor.rs"]
+mod visual_editor;
+#[path = "../../windows/src/downloads_ui.rs"]
+mod downloads_ui;
+#[path = "../../windows/src/updater.rs"]
+mod updater;
+
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::path::PathBuf;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Instant;
+
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
+    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
+    window::{Fullscreen, Theme, Window, WindowBuilder},
 };
 #[cfg(target_os = "macos")]
 use tao::platform::macos::WindowBuilderExtMacOS;
@@ -16,7 +37,8 @@ use tao::platform::macos::WindowBuilderExtMacOS;
 ))]
 use tao::platform::unix::WindowExtUnix;
 use url::Url;
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::http::{header::CONTENT_TYPE, Response};
+use wry::{PageLoadEvent, Rect, WebView, WebViewBuilder};
 #[cfg(any(
     target_os = "linux",
     target_os = "dragonfly",
@@ -26,18 +48,79 @@ use wry::{Rect, WebView, WebViewBuilder};
 ))]
 use wry::WebViewBuilderExtUnix;
 
+const BRAND: &str = "NEGATIVE";
+
+#[cfg(target_os = "macos")]
+const CHROME_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+#[cfg(not(target_os = "macos"))]
+const CHROME_UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+const GOOGLE_CLEAN_JS: &str = r#"(() => {
+  try {
+    if (!/(^|\.)google\./i.test(location.hostname)) return;
+    const hide = () => {
+      document.querySelectorAll('a[href*="google.com/chrome"], [data-ved][jsname] a[href*="/chrome/"], c-wiz a[href*="google.com/chrome"]').forEach(a => {
+        const box = a.closest('div[role="dialog"], div[data-ved], .gb_Qd, .gb_Rd, c-wiz, section');
+        if (box && box.textContent && /chrome/i.test(box.textContent) && box.getBoundingClientRect().height < 260) {
+          box.style.setProperty('display', 'none', 'important');
+        }
+      });
+    };
+    hide();
+    new MutationObserver(hide).observe(document.documentElement, { childList: true, subtree: true });
+  } catch (_) {}
+})();"#;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PopupKind {
+    None,
+    Extensions,
+    BrowserMenu,
+    BookmarksOverflow,
+    Downloads,
+    Shields,
+    Statistics,
+    TabMenu { id: u32, x: u32 },
+}
+
 enum UserEvent {
-    Ipc(String),
+    ShellIpc(String),
+    PopupIpc(String),
+    TitleChanged(u32, String),
+    UrlChanged(u32, String),
+    LoadState(u32, bool),
+    DownloadStarted(u64, String, String),
+    DownloadFinished(u64, String, bool),
+    UpdateAvailable(String),
+    UpdateStatus(String),
+    EditorState(String),
 }
 
 struct Tab {
     id: u32,
     title: String,
     url: String,
+    favicon: String,
+    pinned: bool,
+    excluded: bool,
+    loading: bool,
+    load_started: Option<Instant>,
+    load_ms: Option<u64>,
+    stats_epoch: u64,
+    is_settings: bool,
     view: Option<WebView>,
 }
 
-fn build_child<'a>(builder: WebViewBuilder<'a>, window: &tao::window::Window) -> wry::Result<WebView> {
+struct DownloadItem {
+    id: u64,
+    name: String,
+    path: String,
+    state: &'static str,
+    received: u64,
+    total: u64,
+}
+
+fn build_child<'a>(builder: WebViewBuilder<'a>, window: &Window) -> wry::Result<WebView> {
     #[cfg(target_os = "macos")]
     {
         builder.build_as_child(window)
@@ -55,30 +138,318 @@ fn build_child<'a>(builder: WebViewBuilder<'a>, window: &tao::window::Window) ->
     }
 }
 
-fn prefs_path() -> PathBuf {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    #[cfg(target_os = "macos")]
-    let dir = home.join("Library").join("Application Support").join("NEGATIVE");
-    #[cfg(not(target_os = "macos"))]
-    let dir = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".config"))
-        .join("NEGATIVE");
-    let _ = std::fs::create_dir_all(&dir);
-    dir.join("prefs.json")
+fn send_js_msg(view: &WebView, msg: &str) {
+    if let Ok(encoded) = serde_json::to_string(msg) {
+        let _ = view.evaluate_script(&format!("window.__negRecv&&window.__negRecv({encoded});"));
+    }
 }
 
-fn resolve_input(raw: &str) -> String {
+fn is_local_host(raw: &str) -> bool {
+    let lower = raw.trim().to_ascii_lowercase();
+    let host = lower.split('/').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("");
+    matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")
+        || host.ends_with(".local")
+        || host.ends_with(".localhost")
+}
+
+fn resolve_input(raw: &str) -> Option<String> {
     let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
     if let Ok(u) = Url::parse(s) {
-        if matches!(u.scheme(), "http" | "https") {
-            return u.to_string();
+        if matches!(u.scheme(), "http" | "https" | "file" | "about" | "data") {
+            return Some(u.to_string());
         }
     }
-    if !s.contains(' ') && s.contains('.') {
-        return format!("https://{s}");
+    if !s.contains(' ') {
+        if is_local_host(s) {
+            return Some(format!("http://{s}"));
+        }
+        if s.contains('.') {
+            return Some(format!("https://{s}"));
+        }
     }
-    format!("https://www.google.com/search?q={}", url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>())
+    let q: String = url::form_urlencoded::byte_serialize(s.as_bytes()).collect();
+    Some(format!("https://www.google.com/search?q={q}"))
+}
+
+fn favicon_for(url: &str) -> String {
+    Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .filter(|h| !h.is_empty() && !is_local_host(h))
+        .map(|h| format!("https://www.google.com/s2/favicons?sz=32&domain={h}"))
+        .unwrap_or_default()
+}
+
+fn sanitize_field(s: &str) -> String {
+    s.chars()
+        .map(|c| if matches!(c, '\t' | '\n' | '\r') { ' ' } else { c })
+        .collect()
+}
+
+fn downloads_dir() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let dir = home.join("Downloads");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn open_external(target: &str, reveal: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        if reveal {
+            let _ = Command::new("open").arg("-R").arg(target).spawn();
+        } else {
+            let _ = Command::new("open").arg(target).spawn();
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let p = if reveal {
+            std::path::Path::new(target)
+                .parent()
+                .and_then(|d| d.to_str())
+                .unwrap_or(target)
+        } else {
+            target
+        };
+        let _ = Command::new("xdg-open").arg(p).spawn();
+    }
+}
+
+fn apply_native_backdrop(window: &Window, mode: u8, dark: bool, auto_theme: bool) {
+    if auto_theme {
+        window.set_theme(None);
+    } else {
+        window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light }));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{apply_vibrancy, clear_vibrancy, NSVisualEffectMaterial};
+        match mode {
+            2 | 3 => {
+                let _ = apply_vibrancy(window, NSVisualEffectMaterial::HudWindow, None, Some(14.0));
+            }
+            1 => {
+                let _ = apply_vibrancy(window, NSVisualEffectMaterial::UnderWindowBackground, None, Some(14.0));
+            }
+            _ => {
+                let _ = clear_vibrancy(window);
+            }
+        }
+    }
+}
+
+fn spawn_update_check(proxy: EventLoopProxy<UserEvent>, manual: bool) {
+    std::thread::spawn(move || {
+        if manual {
+            let _ = proxy.send_event(UserEvent::UpdateStatus("checking".into()));
+        }
+        let out = Command::new("curl")
+            .args([
+                "-fsSL",
+                "-m",
+                "10",
+                "-A",
+                "NEGATIVE-Browser-Updater",
+                "https://api.github.com/repos/sigmamen728-sudo/negative-browser/releases/latest",
+            ])
+            .output();
+        let Ok(out) = out else {
+            if manual {
+                let _ = proxy.send_event(UserEvent::UpdateStatus("error".into()));
+            }
+            return;
+        };
+        if !out.status.success() {
+            if manual {
+                let _ = proxy.send_event(UserEvent::UpdateStatus("error".into()));
+            }
+            return;
+        }
+        let body = String::from_utf8_lossy(&out.stdout);
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) else {
+            if manual {
+                let _ = proxy.send_event(UserEvent::UpdateStatus("error".into()));
+            }
+            return;
+        };
+        let tag = val.get("tag_name").and_then(|v| v.as_str()).unwrap_or("");
+        let html_url = val
+            .get("html_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("https://github.com/sigmamen728-sudo/negative-browser/releases/latest");
+        if !tag.is_empty() && updater::is_newer(tag, env!("CARGO_PKG_VERSION")) {
+            let payload = serde_json::json!({
+                "tag": tag,
+                "current": env!("CARGO_PKG_VERSION"),
+                "url": html_url,
+                "downloadUrl": html_url
+            })
+            .to_string();
+            let _ = proxy.send_event(UserEvent::UpdateAvailable(payload));
+        } else if manual {
+            let _ = proxy.send_event(UserEvent::UpdateStatus("uptodate".into()));
+        }
+    });
+}
+
+fn assemble_shell_html(initial_light: bool) -> Vec<u8> {
+    let lg = liquid_glass::shader_bootstrap();
+    let ve = visual_editor::shell_bootstrap();
+    let ci = crab_intro::shell_bootstrap();
+    let up = updater::shell_bootstrap();
+    let dl = downloads_ui::shell_bootstrap();
+
+    let platform_css = if cfg!(target_os = "macos") {
+        "<style>#winControls{display:none!important}header{padding-left:78px!important;user-select:none;-webkit-user-select:none}body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display',sans-serif!important}</style>"
+    } else {
+        "<style>header{user-select:none;-webkit-user-select:none}body{font-family:system-ui,-apple-system,'Ubuntu','Cantarell',sans-serif!important}</style>"
+    };
+
+    let init_flag = format!(
+        "<script>window.__negSystemLight={};window.__negPlatform='{}';</script>",
+        if initial_light { "true" } else { "false" },
+        if cfg!(target_os = "macos") { "macos" } else { "linux" }
+    );
+
+    let html = format!(
+        "{}{}{}{}{}{}{}{}{}{}{}",
+        ui_assets::SHELL_HTML,
+        init_flag,
+        platform_css,
+        ui_assets::BRAND_HTML,
+        lg,
+        ve,
+        ci,
+        up,
+        dl,
+        ui_assets::ULTIMATE_HTML,
+        ui_assets::LAYOUT_HTML
+    )
+    .replace("__LOCALIZATION__", ui_assets::LOCALIZATION_HTML)
+    .replace("__BROWSER_NAME__", BRAND);
+
+    html.into_bytes()
+}
+
+const WEBVIEW_SHIM_JS: &str = r#"(() => {
+  if (window.__negShimInstalled) return;
+  window.__negShimInstalled = true;
+  const listeners = [];
+  window.chrome = window.chrome || {};
+  window.chrome.webview = {
+    postMessage: (m) => {
+      try {
+        window.ipc && window.ipc.postMessage(typeof m === 'string' ? m : JSON.stringify(m));
+      } catch (_) {}
+    },
+    addEventListener: (t, fn) => {
+      if (t === 'message' && typeof fn === 'function') listeners.push(fn);
+    },
+    removeEventListener: (t, fn) => {
+      if (t !== 'message') return;
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    }
+  };
+  window.__negRecv = (data) => {
+    const ev = { data };
+    for (const fn of listeners.slice()) {
+      try { fn(ev); } catch (_) {}
+    }
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    const hdr = document.querySelector('header');
+    if (hdr) {
+      hdr.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.detail > 1) return;
+        if (e.target.closest('button,input,select,#winControls,.tab')) return;
+        window.chrome.webview.postMessage('win-drag');
+      });
+    }
+  });
+})();"#;
+
+fn create_tab_webview(
+    window: &Window,
+    url: &str,
+    tab_id: u32,
+    bounds: Rect,
+    proxy: EventLoopProxy<UserEvent>,
+    dl_counter: Arc<std::sync::atomic::AtomicU64>,
+) -> wry::Result<WebView> {
+    let p_title = proxy.clone();
+    let p_load = proxy.clone();
+    let p_nav = proxy.clone();
+    let p_dl_start = proxy.clone();
+    let p_dl_done = proxy.clone();
+    let dl_map = Arc::new(std::sync::Mutex::new(std::collections::HashMap::<String, u64>::new()));
+    let dl_map2 = dl_map.clone();
+
+    let builder = WebViewBuilder::new()
+        .with_url(url)
+        .with_user_agent(CHROME_UA)
+        .with_bounds(bounds)
+        .with_initialization_script(visual_editor::AUTO_RESTORE_SCRIPT)
+        .with_initialization_script(GOOGLE_CLEAN_JS)
+        .with_document_title_changed_handler(move |title| {
+            let _ = p_title.send_event(UserEvent::TitleChanged(tab_id, title));
+        })
+        .with_navigation_handler(move |next_url| {
+            if next_url.starts_with("http://") || next_url.starts_with("https://") || next_url.starts_with("file://") {
+                let _ = p_nav.send_event(UserEvent::UrlChanged(tab_id, next_url));
+            }
+            true
+        })
+        .with_on_page_load_handler(move |ev, cur_url| {
+            match ev {
+                PageLoadEvent::Started => {
+                    let _ = p_load.send_event(UserEvent::UrlChanged(tab_id, cur_url));
+                    let _ = p_load.send_event(UserEvent::LoadState(tab_id, true));
+                }
+                PageLoadEvent::Finished => {
+                    let _ = p_load.send_event(UserEvent::UrlChanged(tab_id, cur_url));
+                    let _ = p_load.send_event(UserEvent::LoadState(tab_id, false));
+                }
+            }
+        })
+        .with_download_started_handler(move |uri, path| {
+            let id = dl_counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let fname = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|n| !n.is_empty())
+                .unwrap_or("download")
+                .to_string();
+            let dest = downloads_dir().join(&fname);
+            let dest_str = dest.to_string_lossy().to_string();
+            *path = dest;
+            if let Ok(mut m) = dl_map.lock() {
+                m.insert(uri, id);
+            }
+            let _ = p_dl_start.send_event(UserEvent::DownloadStarted(id, fname, dest_str));
+            true
+        })
+        .with_download_completed_handler(move |uri, path, ok| {
+            let id = dl_map2
+                .lock()
+                .ok()
+                .and_then(|mut m| m.remove(&uri))
+                .unwrap_or(0);
+            let dest_str = path
+                .as_ref()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let _ = p_dl_done.send_event(UserEvent::DownloadFinished(id, dest_str, ok));
+        });
+
+    build_child(builder, window)
 }
 
 fn main() -> wry::Result<()> {
@@ -86,8 +457,9 @@ fn main() -> wry::Result<()> {
     let proxy = event_loop.create_proxy();
 
     let mut wb = WindowBuilder::new()
-        .with_title("NEGATIVE")
-        .with_inner_size(LogicalSize::new(1180.0, 780.0))
+        .with_title(BRAND)
+        .with_inner_size(LogicalSize::new(1240.0, 820.0))
+        .with_min_inner_size(LogicalSize::new(640.0, 360.0))
         .with_transparent(true);
     #[cfg(target_os = "macos")]
     {
@@ -96,301 +468,258 @@ fn main() -> wry::Result<()> {
             .with_fullsize_content_view(true)
             .with_title_hidden(true);
     }
-    let window = wb.build(&event_loop).expect("failed to build window");
-
-    #[cfg(target_os = "macos")]
+    #[cfg(not(target_os = "macos"))]
     {
-        let _ = window_vibrancy::apply_vibrancy(
-            &window,
-            window_vibrancy::NSVisualEffectMaterial::HudWindow,
-            None,
-            Some(14.0),
-        );
+        wb = wb.with_decorations(false);
     }
+    let window = wb.build(&event_loop).expect("failed to build window");
+    let initial_light = matches!(window.theme(), Theme::Light);
+
+    let shell_bytes = Arc::new(assemble_shell_html(initial_light));
+    let popup_bytes = Arc::new(ui_assets::EXTENSION_POPUP_HTML.as_bytes().to_vec());
 
     let sz = window.inner_size().to_logical::<f64>(window.scale_factor());
-    let shell = WebViewBuilder::new()
+
+    let p_shell = proxy.clone();
+    let sb = shell_bytes.clone();
+    let pb = popup_bytes.clone();
+    let shell_builder = WebViewBuilder::new()
         .with_transparent(true)
-        .with_html(r####"<!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<style>
-*{box-sizing:border-box}
-:root{
-  --accent:#ff6073;--accent-text:#111;--chrome:#1b1518;--toolbar:#271c20;--canvas:#141013;
-  --entry:#1c1a21;--surface:#20171c;--ink:#fff7f7;--muted:#bdb4c4;--border:#483237;
-  --hover:rgba(255,255,255,.08);--tab-active:#502c35;--rad:14px;--glass-op:12%;
-}
-html,body{margin:0;height:100%;font:13.5px -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;color:var(--ink);background:var(--canvas);overflow:hidden;user-select:none}
-button,input,select{font:inherit;color:inherit}
-button{border:0;background:none;border-radius:8px;cursor:pointer}
-button:hover{background:var(--hover)}
-header{height:40px;display:flex;align-items:center;gap:6px;padding:0 12px 0 78px;background:var(--chrome);border-bottom:1px solid var(--border)}
-#tabs{display:flex;gap:4px;overflow:auto;scrollbar-width:none;flex:1;min-width:0}
-.tab{display:flex;align-items:center;gap:7px;height:28px;min-width:86px;max-width:190px;padding:0 10px;border-radius:calc(var(--rad) * 0.65);color:var(--muted);flex:none}
-.tab.active{background:var(--tab-active);color:var(--ink)}
-.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
-.tab b{margin-left:auto;opacity:0;font-weight:600;padding:0 3px}
-.tab:hover b{opacity:1}
-#add{width:28px;height:28px;font-size:18px;flex:none}
-nav{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--toolbar);border-bottom:1px solid var(--border)}
-nav>button{width:30px;height:30px;font-size:16px;flex:none}
-form.addr{flex:1;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--entry);border:1px solid var(--border);border-radius:calc(var(--rad) * 0.85)}
-form.addr:focus-within{border-color:var(--accent)}
-input{flex:1;min-width:0;border:0;background:none;outline:0;color:var(--ink)}
-#bookmarks{height:32px;display:flex;align-items:center;gap:5px;padding:0 12px;background:var(--toolbar);border-bottom:1px solid var(--border);overflow:auto;scrollbar-width:none}
-#saveSite{padding:3px 8px;font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap;flex:none}
-#bookmarkItems{display:flex;align-items:center;gap:4px;min-width:0}
-#bookmarkItems button{display:inline-flex;align-items:center;gap:6px;height:24px;max-width:165px;padding:0 8px;border-radius:7px;font-size:12px;color:var(--ink)}
-#bookmarkItems button img{width:14px;height:14px;border-radius:3px;flex:none}
-#bookmarkItems button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-main{position:fixed;inset:118px 0 0;overflow:auto;padding:48px 7vw;background:var(--canvas)}
-main[hidden]{display:none}
-.hero{max-width:640px;margin:0 auto 36px;text-align:center}
-.brand{letter-spacing:.28em;font-weight:700;font-size:12px;color:var(--accent)}
-.hero h1{margin:10px 0 22px;font-size:48px;font-weight:600;letter-spacing:-.04em}
-.hero form{height:46px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--entry);border:1px solid var(--border);border-radius:calc(var(--rad) * 0.85)}
-.hero form:focus-within{border-color:var(--accent)}
-h2{max-width:740px;margin:0 auto 12px;font-size:13px;color:var(--muted);font-weight:600}
-.links{max-width:740px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
-.links button{display:inline-flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 14px;background:var(--entry);border:1px solid var(--border);border-radius:var(--rad);overflow:hidden}
-.links button:hover{border-color:var(--accent)}
-.links button img{width:17px;height:17px;border-radius:4px;flex:none}
-.links button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#settingsPanel{position:fixed;inset:40px 0 0;z-index:10;overflow:auto;padding:28px 6vw;background:var(--canvas)}
-#settingsPanel[hidden]{display:none}
-.s-head{display:flex;align-items:center;justify-content:space-between;max-width:860px;margin:0 auto 18px}
-.s-head h1{margin:0;font-size:26px}
-.s-head button{font-size:22px;width:34px;height:34px}
-.s-card{max-width:860px;margin:0 auto 12px;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rad)}
-.s-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:8px 0;flex-wrap:wrap}
-.s-row select{background:var(--entry);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--ink)}
-.s-row input[type=range]{width:220px;accent-color:var(--accent)}
-.theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
-.theme-card{display:flex;flex-direction:column;gap:6px;padding:11px;border-radius:var(--rad);border:1px solid var(--border);background:var(--entry);text-align:left}
-.theme-card.active{border:2px solid var(--accent)}
-.swatches{display:flex;gap:6px}
-.sw{width:16px;height:16px;border-radius:50%;border:1px solid rgba(128,128,128,.35)}
-/* Liquid Glass */
-html[data-style=liquid],body[data-style=liquid]{background:transparent!important}
-body[data-style=liquid] header{background:color-mix(in srgb,var(--canvas) max(0%,calc(var(--glass-op) - 4%)),transparent)!important}
-body[data-style=liquid] nav,body[data-style=liquid] #bookmarks{background:color-mix(in srgb,var(--canvas) var(--glass-op),transparent)!important}
-body[data-style=liquid] main,body[data-style=liquid] #settingsPanel{background:color-mix(in srgb,var(--canvas) var(--glass-op),transparent)!important}
-body[data-style=liquid] .s-card,body[data-style=liquid] .links button,body[data-style=liquid] form.addr,body[data-style=liquid] .hero form,body[data-style=liquid] .theme-card{background:color-mix(in srgb,var(--surface) calc(var(--glass-op) + 8%),transparent)!important;border-color:rgba(255,255,255,.16)!important}
-body.settings-open main,body.settings-open nav,body.settings-open #bookmarks{visibility:hidden}
-</style>
-</head>
-<body>
-<header>
-  <div id="tabs"></div>
-  <button id="add" title="Yeni sekme">+</button>
-</header>
-<nav>
-  <button id="back" title="Geri">‹</button>
-  <button id="fwd" title="İleri">›</button>
-  <button id="reload" title="Yenile">⟳</button>
-  <button id="home" title="Ana sayfa">⌂</button>
-  <form class="addr" id="addrForm"><input id="address" placeholder="Web'de ara veya adres gir"></form>
-  <button id="settingsBtn" title="Ayarlar">⚙</button>
-</nav>
-<div id="bookmarks">
-  <button id="saveSite">☆ Kısayol kaydet</button>
-  <div id="bookmarkItems"></div>
-</div>
-<main id="homeView">
-  <section class="hero">
-    <div class="brand">NEGATIVE</div>
-    <h1>Yeni sekme</h1>
-    <form id="homeForm"><input id="homeSearch" placeholder="Web'de ara"><button type="submit">↗</button></form>
-  </section>
-  <h2>Hızlı erişim</h2>
-  <div class="links" id="homeLinks"></div>
-</main>
-<section id="settingsPanel" hidden>
-  <div class="s-head"><h1>Ayarlar</h1><button id="closeSettings">×</button></div>
-  <div class="s-card">
-    <div class="s-row">
-      <span>Arayüz stili</span>
-      <select id="uiStyle">
-        <option value="classic">Klasik (Negative)</option>
-        <option value="liquid">Liquid Glass (macOS Vibrancy)</option>
-      </select>
-    </div>
-    <div class="s-row">
-      <span>Cam opaklığı (<output id="opOut">12%</output>)</span>
-      <input id="glassOp" type="range" min="0" max="75" value="12">
-    </div>
-    <div class="s-row">
-      <span>Köşe yuvarlaklığı (<output id="radOut">14 px</output>)</span>
-      <input id="glassRad" type="range" min="0" max="24" value="14">
-    </div>
-  </div>
-  <div class="s-card">
-    <strong>Renk Temaları</strong>
-    <div class="theme-grid" id="themeGrid"></div>
-  </div>
-</section>
-<script>
-const send = m => window.ipc.postMessage(m);
-const $ = s => document.querySelector(s);
-const THEMES = [
-  {id:'classic',name:'Negative Klasik',sw:['#1b1518','#271c20','#ff6073'],c:{chrome:'#1b1518',toolbar:'#271c20',canvas:'#141013',entry:'#1c1a21',surface:'#20171c',ink:'#fff7f7',muted:'#bdb4c4',border:'#483237',tab:'#502c35',accent:'#ff6073'}},
-  {id:'fluent',name:'Fluent',sw:['#202020','#2C2C2C','#60CDFF'],c:{chrome:'#202020',toolbar:'#252525',canvas:'#141414',entry:'#2C2C2C',surface:'#2C2C2C',ink:'#F0F0F0',muted:'#B3B3B3',border:'#3A3A3A',tab:'#333333',accent:'#60CDFF'}},
-  {id:'oled',name:'OLED Siyah',sw:['#000000','#0A0A0A','#60CDFF'],c:{chrome:'#000000',toolbar:'#050505',canvas:'#000000',entry:'#0A0A0A',surface:'#0A0A0A',ink:'#FFFFFF',muted:'#B8B8B8',border:'#262626',tab:'#141414',accent:'#60CDFF'}},
-  {id:'deep-tide',name:'Deep Tide',sw:['#0E1A24','#152633','#3DD6C6'],c:{chrome:'#0E1A24',toolbar:'#11202C',canvas:'#0B141C',entry:'#152633',surface:'#152633',ink:'#E4EEF3',muted:'#A9BFCC',border:'#254252',tab:'#1D3444',accent:'#3DD6C6'}},
-  {id:'glacier',name:'Glacier',sw:['#14191F','#1B222A','#7FAEF5'],c:{chrome:'#14191F',toolbar:'#10151A',canvas:'#0F1318',entry:'#1B222A',surface:'#1B222A',ink:'#E6ECF2',muted:'#AAB8C6',border:'#2C3846',tab:'#25303B',accent:'#7FAEF5'}},
-  {id:'solarized',name:'Solarized',sw:['#073642','#002B36','#268BD2'],c:{chrome:'#073642',toolbar:'#052F3A',canvas:'#002B36',entry:'#073642',surface:'#073642',ink:'#93A1A1',muted:'#839496',border:'#2B4E58',tab:'#0B414F',accent:'#268BD2'}},
-  {id:'catppuccin',name:'Catppuccin Mocha',sw:['#1E1E2E','#313244','#94E2D5'],c:{chrome:'#181825',toolbar:'#1E1E2E',canvas:'#1E1E2E',entry:'#181825',surface:'#242438',ink:'#CDD6F4',muted:'#9399B2',border:'#313244',tab:'#313244',accent:'#94E2D5'}},
-  {id:'nord',name:'Nord',sw:['#2E3440','#3B4252','#88C0D0'],c:{chrome:'#2E3440',toolbar:'#343B48',canvas:'#292E39',entry:'#3B4252',surface:'#3B4252',ink:'#E5E9F0',muted:'#D8DEE9',border:'#434C5E',tab:'#434C5E',accent:'#88C0D0'}},
-  {id:'dracula',name:'Dracula',sw:['#282936','#3A3C4E','#A1EFE4'],c:{chrome:'#21222C',toolbar:'#282936',canvas:'#282936',entry:'#3A3C4E',surface:'#323444',ink:'#E9E9F4',muted:'#A8AFCB',border:'#4D4F68',tab:'#4D4F68',accent:'#A1EFE4'}},
-  {id:'gruvbox',name:'Gruvbox',sw:['#282828','#3C3836','#8EC07C'],c:{chrome:'#1D2021',toolbar:'#282828',canvas:'#282828',entry:'#3C3836',surface:'#32302F',ink:'#D5C4A1',muted:'#BDAE93',border:'#504945',tab:'#504945',accent:'#8EC07C'}}
-];
-let cfg = {theme:'classic',style:'liquid',glassOp:12,rad:14,marks:[
-  {title:'Google',url:'https://google.com'},
-  {title:'YouTube',url:'https://youtube.com'},
-  {title:'GitHub',url:'https://github.com'},
-  {title:'Wikipedia',url:'https://wikipedia.org'}
-]};
-let activeUrl = '', activeTitle = '';
-const host = u => { try { return new URL(u).hostname; } catch { return u; } };
-const fav = u => 'https://www.google.com/s2/favicons?sz=32&domain=' + encodeURIComponent(host(u));
-
-function applyTheme() {
-  const t = THEMES.find(x => x.id === cfg.theme) || THEMES[0];
-  const r = document.documentElement.style;
-  for (const [k,v] of Object.entries(t.c)) r.setProperty('--' + (k === 'tab' ? 'tab-active' : k), v);
-  r.setProperty('--rad', cfg.rad + 'px');
-  r.setProperty('--glass-op', cfg.glassOp + '%');
-  document.documentElement.dataset.style = cfg.style;
-  document.body.dataset.style = cfg.style;
-  $('#uiStyle').value = cfg.style;
-  $('#glassOp').value = cfg.glassOp; $('#opOut').textContent = cfg.glassOp + '%';
-  $('#glassRad').value = cfg.rad; $('#radOut').textContent = cfg.rad + ' px';
-  send('style:' + cfg.style);
-}
-function saveCfg() { send('prefs:' + JSON.stringify(cfg)); }
-function renderBookmarks() {
-  const bar = $('#bookmarkItems'), home = $('#homeLinks');
-  bar.replaceChildren(); home.replaceChildren();
-  for (const m of cfg.marks) {
-    for (const [target, limit] of [[bar, 999], [home, 12]]) {
-      if (target.childElementCount >= limit) continue;
-      const b = document.createElement('button');
-      const img = new Image(); img.src = fav(m.url); img.onerror = () => img.remove();
-      const sp = document.createElement('span'); sp.textContent = m.title || host(m.url);
-      b.append(img, sp); b.title = m.url;
-      b.onclick = () => send('go:' + m.url);
-      b.oncontextmenu = e => { e.preventDefault(); cfg.marks = cfg.marks.filter(x => x.url !== m.url); saveCfg(); renderBookmarks(); };
-      target.append(b);
-    }
-  }
-}
-function renderThemeGrid() {
-  const g = $('#themeGrid'); g.replaceChildren();
-  for (const t of THEMES) {
-    const c = document.createElement('button');
-    c.className = 'theme-card' + (cfg.theme === t.id ? ' active' : '');
-    const sw = document.createElement('div'); sw.className = 'swatches';
-    for (const col of t.sw) { const d = document.createElement('span'); d.className = 'sw'; d.style.background = col; sw.append(d); }
-    const nm = document.createElement('strong'); nm.textContent = t.name;
-    c.append(sw, nm);
-    c.onclick = () => { cfg.theme = t.id; applyTheme(); saveCfg(); renderThemeGrid(); };
-    g.append(c);
-  }
-}
-window.__updateTabs = (tabs, activeId) => {
-  const box = $('#tabs'); box.replaceChildren();
-  let cur = tabs[0];
-  for (const t of tabs) {
-    if (t.id === activeId) cur = t;
-    const b = document.createElement('button');
-    b.className = 'tab' + (t.id === activeId ? ' active' : '');
-    const sp = document.createElement('span'); sp.textContent = t.title || 'Yeni sekme';
-    const x = document.createElement('b'); x.textContent = '×';
-    x.onclick = e => { e.stopPropagation(); send('close:' + t.id); };
-    b.onclick = () => send('select:' + t.id);
-    b.append(sp, x); box.append(b);
-  }
-  activeUrl = cur?.url || ''; activeTitle = cur?.title || '';
-  $('#address').value = activeUrl;
-  $('#homeView').hidden = Boolean(activeUrl);
-};
-window.__loadPrefs = raw => { try { Object.assign(cfg, JSON.parse(raw)); } catch {} applyTheme(); renderBookmarks(); renderThemeGrid(); };
-
-$('#add').onclick = () => send('new');
-$('#back').onclick = () => send('back');
-$('#fwd').onclick = () => send('forward');
-$('#reload').onclick = () => send('reload');
-$('#home').onclick = () => send('home');
-$('#addrForm').onsubmit = e => { e.preventDefault(); const v = $('#address').value.trim(); if (v) send('go:' + v); };
-$('#homeForm').onsubmit = e => { e.preventDefault(); const v = $('#homeSearch').value.trim(); if (v) { $('#homeSearch').value = ''; send('go:' + v); } };
-$('#saveSite').onclick = () => {
-  if (!activeUrl.startsWith('http')) return;
-  if (!cfg.marks.some(m => m.url === activeUrl)) { cfg.marks.push({title: activeTitle || host(activeUrl), url: activeUrl}); saveCfg(); renderBookmarks(); }
-};
-$('#settingsBtn').onclick = () => {
-  const open = $('#settingsPanel').hidden;
-  $('#settingsPanel').hidden = !open;
-  document.body.classList.toggle('settings-open', open);
-  send(open ? 'overlay:1' : 'overlay:0');
-};
-$('#closeSettings').onclick = () => { $('#settingsPanel').hidden = true; document.body.classList.remove('settings-open'); send('overlay:0'); };
-$('#uiStyle').onchange = e => { cfg.style = e.target.value; applyTheme(); saveCfg(); };
-$('#glassOp').oninput = e => { cfg.glassOp = Number(e.target.value); cfg.style = 'liquid'; applyTheme(); };
-$('#glassOp').onchange = saveCfg;
-$('#glassRad').oninput = e => { cfg.rad = Number(e.target.value); applyTheme(); };
-$('#glassRad').onchange = saveCfg;
-applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
-</script>
-</body>
-</html>
-"####)
+        .with_initialization_script(WEBVIEW_SHIM_JS)
+        .with_custom_protocol("negative".into(), move |_id, req| {
+            let path = req.uri().path();
+            let body: Vec<u8> = if path.contains("popup") {
+                (*pb).clone()
+            } else {
+                (*sb).clone()
+            };
+            Response::builder()
+                .status(200)
+                .header(CONTENT_TYPE, "text/html; charset=utf-8")
+                .body(Cow::Owned(body))
+                .unwrap()
+        })
+        .with_url("negative://localhost/shell.html")
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, 0.0).into(),
             size: LogicalSize::new(sz.width, sz.height).into(),
         })
         .with_ipc_handler(move |req| {
-            let _ = proxy.send_event(UserEvent::Ipc(req.body().to_string()));
+            let _ = p_shell.send_event(UserEvent::ShellIpc(req.body().to_string()));
         });
-    let shell = build_child(shell, &window)?;
+    let shell = build_child(shell_builder, &window)?;
 
-    let mut tabs = vec![Tab { id: 1, title: "Yeni sekme".into(), url: String::new(), view: None }];
-    let mut active_id: u32 = 1;
+    let p_popup = proxy.clone();
+    let pb2 = popup_bytes.clone();
+    let popup_builder = WebViewBuilder::new()
+        .with_transparent(true)
+        .with_visible(false)
+        .with_initialization_script(WEBVIEW_SHIM_JS)
+        .with_custom_protocol("negpop".into(), move |_id, _req| {
+            Response::builder()
+                .status(200)
+                .header(CONTENT_TYPE, "text/html; charset=utf-8")
+                .body(Cow::Owned((*pb2).clone()))
+                .unwrap()
+        })
+        .with_url("negpop://localhost/popup.html")
+        .with_bounds(Rect {
+            position: LogicalPosition::new(0.0, 0.0).into(),
+            size: LogicalSize::new(1.0, 1.0).into(),
+        })
+        .with_ipc_handler(move |req| {
+            let _ = p_popup.send_event(UserEvent::PopupIpc(req.body().to_string()));
+        });
+    let popup = build_child(popup_builder, &window).ok();
+
+    let mut tabs = vec![Tab {
+        id: 1,
+        title: "Yeni sekme".into(),
+        url: String::new(),
+        favicon: String::new(),
+        pinned: false,
+        excluded: false,
+        loading: false,
+        load_started: None,
+        load_ms: None,
+        stats_epoch: 1,
+        is_settings: false,
+        view: None,
+    }];
+    let mut active: usize = 0;
     let mut next_id: u32 = 2;
+    let mut closed: Vec<String> = Vec::new();
+    let mut excluded_hosts: HashSet<String> = HashSet::new();
+    let mut bookmarks_bar = true;
     let mut overlay = false;
+    let mut editor = false;
+    let mut chromeless = false;
+    let mut focus_mode = false;
+    let mut popup_kind = PopupKind::None;
+    let mut last_state = String::new();
+    let mut pages_loaded: u64 = 0;
+    let mut total_load_ms: u64 = 0;
+    let mut downloads: Vec<DownloadItem> = Vec::new();
+    let dl_counter = Arc::new(std::sync::atomic::AtomicU64::new(1));
 
-    let sync_ui = |shell: &WebView, tabs: &[Tab], active_id: u32| {
-        let items: Vec<serde_json::Value> = tabs
-            .iter()
-            .map(|t| serde_json::json!({ "id": t.id, "title": t.title, "url": t.url }))
-            .collect();
-        let js = format!(
-            "window.__updateTabs && window.__updateTabs({}, {});",
-            serde_json::to_string(&items).unwrap_or_else(|_| "[]".into()),
-            active_id
-        );
-        let _ = shell.evaluate_script(&js);
+    let page_bounds = |window: &Window, bookmarks: bool, chromeless: bool, editor: bool, focus: bool| -> Rect {
+        let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let top = if chromeless {
+            0.0
+        } else if focus {
+            42.0
+        } else if bookmarks {
+            122.0
+        } else {
+            90.0
+        };
+        let mut left = 0.0;
+        let mut right = s.width;
+        if editor && !chromeless && s.width > 740.0 {
+            left += 240.0;
+            right -= 260.0;
+        }
+        Rect {
+            position: LogicalPosition::new(left, top).into(),
+            size: LogicalSize::new((right - left).max(1.0), (s.height - top).max(1.0)).into(),
+        }
     };
 
-    let layout = |window: &tao::window::Window, shell: &WebView, tabs: &[Tab], active_id: u32, overlay: bool| {
+    let layout = |window: &Window,
+                  shell: &WebView,
+                  popup: &Option<WebView>,
+                  tabs: &[Tab],
+                  active: usize,
+                  bookmarks: bool,
+                  overlay: bool,
+                  editor: bool,
+                  chromeless: bool,
+                  focus: bool,
+                  popup_kind: PopupKind| {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let top = 118.0;
+        let is_home = tabs.get(active).map(|t| t.view.is_none() || t.is_settings).unwrap_or(true);
+        let top = if chromeless {
+            0.0
+        } else if focus {
+            42.0
+        } else if bookmarks {
+            122.0
+        } else {
+            90.0
+        };
+        let shell_h = if is_home || overlay || editor { s.height } else { top };
         let _ = shell.set_bounds(Rect {
             position: LogicalPosition::new(0.0, 0.0).into(),
-            size: LogicalSize::new(s.width, s.height).into(),
+            size: LogicalSize::new(s.width.max(1.0), shell_h.max(1.0)).into(),
         });
-        for t in tabs {
+        let pb = page_bounds(window, bookmarks, chromeless, editor, focus);
+        for (i, t) in tabs.iter().enumerate() {
             if let Some(v) = &t.view {
-                let show = !overlay && t.id == active_id && !t.url.is_empty();
+                let show = i == active && !overlay && !t.is_settings;
                 let _ = v.set_visible(show);
                 if show {
-                    let _ = v.set_bounds(Rect {
-                        position: LogicalPosition::new(0.0, top).into(),
-                        size: LogicalSize::new(s.width, (s.height - top).max(1.0)).into(),
-                    });
+                    let _ = v.set_bounds(pb);
                 }
             }
+        }
+        if let Some(pv) = popup {
+            if popup_kind == PopupKind::None {
+                let _ = pv.set_visible(false);
+            } else {
+                let (w, h, ptop, right) = match popup_kind {
+                    PopupKind::Extensions => (350.0, 360.0, 88.0, 8.0),
+                    PopupKind::BrowserMenu => (286.0, 440.0, 88.0, 8.0),
+                    PopupKind::BookmarksOverflow => (310.0, 388.0, 120.0, 8.0),
+                    PopupKind::Downloads => (372.0, 410.0, 88.0, 92.0),
+                    PopupKind::Shields => (340.0, 415.0, 88.0, 136.0),
+                    PopupKind::Statistics => (350.0, 415.0, 88.0, 47.0),
+                    PopupKind::TabMenu { .. } => (250.0, 232.0, 40.0, 8.0),
+                    PopupKind::None => (1.0, 1.0, 0.0, 0.0),
+                };
+                let w = w.min((s.width - 16.0).max(1.0));
+                let h = h.min((s.height - ptop - 8.0).max(1.0));
+                let max_x = (s.width - w - right).max(8.0);
+                let x = match popup_kind {
+                    PopupKind::TabMenu { x, .. } => (x as f64).clamp(4.0, max_x.max(4.0)),
+                    _ => max_x.min((s.width - w - 8.0).max(8.0)),
+                };
+                let _ = pv.set_bounds(Rect {
+                    position: LogicalPosition::new(x, ptop).into(),
+                    size: LogicalSize::new(w, h).into(),
+                });
+                let _ = pv.set_visible(true);
+            }
+        }
+    };
+
+    let sync_popup = |shell: &WebView, kind: PopupKind| {
+        match kind {
+            PopupKind::Extensions => send_js_msg(shell, "extpopup-sync"),
+            PopupKind::BrowserMenu => send_js_msg(shell, "menu-sync"),
+            PopupKind::BookmarksOverflow => send_js_msg(shell, "bookmarks-more-sync"),
+            PopupKind::Downloads => send_js_msg(shell, "downloads-sync"),
+            PopupKind::Shields => send_js_msg(shell, "shields-sync"),
+            PopupKind::Statistics => send_js_msg(shell, "stats-sync"),
+            PopupKind::TabMenu { id, .. } => send_js_msg(shell, &format!("tab-menu-sync:{id}")),
+            PopupKind::None => {}
+        }
+    };
+
+    let publish_downloads = |shell: &WebView, downloads: &[DownloadItem]| {
+        let arr: Vec<serde_json::Value> = downloads
+            .iter()
+            .rev()
+            .map(|d| {
+                serde_json::json!({
+                    "id": d.id,
+                    "name": d.name,
+                    "path": d.path,
+                    "state": d.state,
+                    "received": d.received,
+                    "total": d.total
+                })
+            })
+            .collect();
+        if let Ok(s) = serde_json::to_string(&arr) {
+            send_js_msg(shell, &format!("downloads-list:{s}"));
+        }
+    };
+
+    let refresh = |shell: &WebView,
+                   tabs: &[Tab],
+                   active: usize,
+                   pages_loaded: u64,
+                   total_load_ms: u64,
+                   last_state: &mut String| {
+        let is_home = tabs.get(active).map(|t| t.view.is_none() || t.is_settings).unwrap_or(true);
+        let mut data = url::form_urlencoded::Serializer::new(String::new());
+        data.append_pair("home", if is_home { "1" } else { "0" });
+        data.append_pair("stats", &format!("{pages_loaded}|{total_load_ms}|0"));
+        data.append_pair("failed", "0");
+        data.append_pair("blocked", "0");
+        for (i, t) in tabs.iter().enumerate() {
+            let mut flags = String::new();
+            if i == active { flags.push('a'); }
+            if t.pinned { flags.push('p'); }
+            if t.loading { flags.push('l'); }
+            if t.excluded { flags.push('x'); }
+            let ms = t.load_ms.map(|m| m.to_string()).unwrap_or_default();
+            let row = format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                t.id,
+                flags,
+                sanitize_field(&t.title),
+                sanitize_field(&t.url),
+                sanitize_field(&t.favicon),
+                ms,
+                t.stats_epoch
+            );
+            data.append_pair("tab", &row);
+        }
+        let msg = data.finish();
+        if msg != *last_state {
+            send_js_msg(shell, &msg);
+            *last_state = msg;
         }
     };
 
@@ -401,61 +730,284 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
-                layout(&window, &shell, &tabs, active_id, overlay);
+                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
             }
-            Event::UserEvent(UserEvent::Ipc(msg)) => {
-                if msg == "ready" {
-                    if let Ok(saved) = std::fs::read_to_string(prefs_path()) {
-                        let js = format!(
-                            "window.__loadPrefs && window.__loadPrefs({});",
-                            serde_json::to_string(&saved).unwrap_or_else(|_| "\"{}\"".into())
-                        );
-                        let _ = shell.evaluate_script(&js);
+            Event::WindowEvent { event: WindowEvent::ThemeChanged(theme), .. } => {
+                let is_light = matches!(theme, Theme::Light);
+                let _ = shell.evaluate_script(&format!(
+                    "window.__negSetSystemTheme&&window.__negSetSystemTheme({is_light});"
+                ));
+            }
+            Event::UserEvent(UserEvent::TitleChanged(id, title)) => {
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) {
+                    if !title.trim().is_empty() && !t.is_settings {
+                        t.title = title;
                     }
-                    sync_ui(&shell, &tabs, active_id);
-                } else if let Some(raw) = msg.strip_prefix("prefs:") {
-                    let _ = std::fs::write(prefs_path(), raw);
-                } else if let Some(flag) = msg.strip_prefix("overlay:") {
-                    overlay = flag == "1";
-                    layout(&window, &shell, &tabs, active_id, overlay);
-                } else if msg == "new" {
-                    let id = next_id;
-                    next_id += 1;
-                    tabs.push(Tab { id, title: "Yeni sekme".into(), url: String::new(), view: None });
-                    active_id = id;
-                    sync_ui(&shell, &tabs, active_id);
-                    layout(&window, &shell, &tabs, active_id, overlay);
-                } else if let Some(id_str) = msg.strip_prefix("select:") {
-                    if let Ok(id) = id_str.parse::<u32>() {
-                        if tabs.iter().any(|t| t.id == id) {
-                            active_id = id;
-                            sync_ui(&shell, &tabs, active_id);
-                            layout(&window, &shell, &tabs, active_id, overlay);
+                }
+                refresh(&shell, &tabs, active, pages_loaded, total_load_ms, &mut last_state);
+            }
+            Event::UserEvent(UserEvent::UrlChanged(id, u)) => {
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) {
+                    if !t.is_settings {
+                        t.url = u.clone();
+                        t.favicon = favicon_for(&u);
+                    }
+                }
+                refresh(&shell, &tabs, active, pages_loaded, total_load_ms, &mut last_state);
+            }
+            Event::UserEvent(UserEvent::LoadState(id, loading)) => {
+                if let Some(t) = tabs.iter_mut().find(|t| t.id == id) {
+                    t.loading = loading;
+                    if loading {
+                        t.load_started = Some(Instant::now());
+                        t.stats_epoch += 1;
+                    } else {
+                        if let Some(started) = t.load_started.take() {
+                            let ms = started.elapsed().as_millis() as u64;
+                            t.load_ms = Some(ms);
+                            pages_loaded += 1;
+                            total_load_ms += ms;
                         }
-                    }
-                } else if let Some(id_str) = msg.strip_prefix("close:") {
-                    if let Ok(id) = id_str.parse::<u32>() {
-                        if tabs.len() > 1 {
-                            tabs.retain(|t| t.id != id);
-                            if active_id == id {
-                                active_id = tabs[0].id;
+                        if editor {
+                            if let Some(v) = &t.view {
+                                let _ = v.evaluate_script(visual_editor::PAGE_EDITOR_SCRIPT);
                             }
-                            sync_ui(&shell, &tabs, active_id);
-                            layout(&window, &shell, &tabs, active_id, overlay);
                         }
                     }
-                } else if msg == "home" {
-                    if let Some(t) = tabs.iter_mut().find(|t| t.id == active_id) {
-                        t.url.clear();
-                        t.title = "Yeni sekme".into();
-                        t.view = None;
+                }
+                refresh(&shell, &tabs, active, pages_loaded, total_load_ms, &mut last_state);
+            }
+            Event::UserEvent(UserEvent::DownloadStarted(id, name, path)) => {
+                downloads.push(DownloadItem {
+                    id,
+                    name: name.clone(),
+                    path: path.clone(),
+                    state: "progress",
+                    received: 0,
+                    total: 0,
+                });
+                let live = serde_json::json!({
+                    "id": id, "name": name, "path": path, "state": "progress", "received": 0, "total": 0
+                });
+                send_js_msg(&shell, &format!("download-live:{live}"));
+                publish_downloads(&shell, &downloads);
+                popup_kind = PopupKind::Downloads;
+                sync_popup(&shell, popup_kind);
+                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
+            }
+            Event::UserEvent(UserEvent::DownloadFinished(id, path, ok)) => {
+                if let Some(d) = downloads.iter_mut().find(|d| d.id == id) {
+                    if !path.is_empty() {
+                        d.path = path.clone();
                     }
-                    sync_ui(&shell, &tabs, active_id);
-                    layout(&window, &shell, &tabs, active_id, overlay);
-                } else if msg == "back" || msg == "forward" || msg == "reload" {
-                    if let Some(t) = tabs.iter().find(|t| t.id == active_id) {
-                        if let Some(v) = &t.view {
-                            let js = match msg.as_str() {
+                    let sz = std::fs::metadata(&d.path).map(|m| m.len()).unwrap_or(0);
+                    d.received = sz;
+                    d.total = sz;
+                    d.state = if ok { "completed" } else { "interrupted" };
+                    let live = serde_json::json!({
+                        "id": d.id, "name": d.name, "path": d.path, "state": d.state, "received": sz, "total": sz
+                    });
+                    send_js_msg(&shell, &format!("download-live:{live}"));
+                }
+                publish_downloads(&shell, &downloads);
+            }
+            Event::UserEvent(UserEvent::UpdateAvailable(raw)) => {
+                send_js_msg(&shell, &format!("update-available:{raw}"));
+            }
+            Event::UserEvent(UserEvent::UpdateStatus(st)) => {
+                send_js_msg(&shell, &format!("update-status:{st}"));
+            }
+            Event::UserEvent(UserEvent::EditorState(raw)) => {
+                send_js_msg(&shell, &format!("editor-state:{raw}"));
+            }
+            Event::UserEvent(UserEvent::ShellIpc(cmd)) | Event::UserEvent(UserEvent::PopupIpc(cmd)) => {
+                let (op, arg) = cmd.split_once(' ').unwrap_or((cmd.as_str(), ""));
+                let mut ids = arg.split_whitespace().filter_map(|v| v.parse::<u32>().ok());
+                let ix = ids.next().and_then(|id| tabs.iter().position(|t| t.id == id));
+
+                match op {
+                    "ready" => {
+                        last_state.clear();
+                        send_js_msg(&shell, "memory:0");
+                        publish_downloads(&shell, &downloads);
+                        spawn_update_check(proxy.clone(), false);
+                    }
+                    "win-close" => {
+                        *control_flow = ControlFlow::Exit;
+                        return;
+                    }
+                    "win-min" => {
+                        window.set_minimized(true);
+                        return;
+                    }
+                    "win-max" => {
+                        if window.fullscreen().is_some() {
+                            window.set_fullscreen(None);
+                            chromeless = false;
+                        } else {
+                            window.set_maximized(!window.is_maximized());
+                        }
+                    }
+                    "win-drag" => {
+                        let _ = window.drag_window();
+                        return;
+                    }
+                    "fullscreen" => {
+                        if window.fullscreen().is_some() {
+                            window.set_fullscreen(None);
+                            chromeless = false;
+                        } else {
+                            window.set_fullscreen(Some(Fullscreen::Borderless(None)));
+                            chromeless = true;
+                        }
+                    }
+                    "backdrop" => {
+                        let mut parts = arg.split_whitespace();
+                        let mode = match parts.next().unwrap_or("classic") {
+                            "mica-alt" => 3u8,
+                            "liquid" | "acrylic" => 2u8,
+                            "fluent" | "mica" => 1u8,
+                            _ => 0u8,
+                        };
+                        let dark = parts.next().unwrap_or("1") != "0";
+                        let auto_theme = parts.next().unwrap_or("1") == "1";
+                        apply_native_backdrop(&window, mode, dark, auto_theme);
+                        return;
+                    }
+                    "bookmarks" => {
+                        bookmarks_bar = arg.trim() == "1";
+                    }
+                    "overlay" => {
+                        overlay = true;
+                        popup_kind = PopupKind::None;
+                    }
+                    "dismiss" => {
+                        overlay = false;
+                        popup_kind = PopupKind::None;
+                        if let Some(t) = tabs.get_mut(active) {
+                            if t.is_settings {
+                                t.is_settings = false;
+                                if t.view.is_none() {
+                                    t.title = "Yeni sekme".into();
+                                    t.url.clear();
+                                }
+                            }
+                        }
+                    }
+                    "new" => {
+                        let id = next_id;
+                        next_id += 1;
+                        tabs.push(Tab {
+                            id,
+                            title: "Yeni sekme".into(),
+                            url: String::new(),
+                            favicon: String::new(),
+                            pinned: false,
+                            excluded: false,
+                            loading: false,
+                            load_started: None,
+                            load_ms: None,
+                            stats_epoch: 1,
+                            is_settings: false,
+                            view: None,
+                        });
+                        active = tabs.len() - 1;
+                        overlay = false;
+                        editor = false;
+                        popup_kind = PopupKind::None;
+                        send_js_msg(&shell, "focus");
+                    }
+                    "settings-tab" => {
+                        if editor {
+                            editor = false;
+                            send_js_msg(&shell, "editor-closed");
+                        }
+                        popup_kind = PopupKind::None;
+                        let section = arg.trim();
+                        let target_url = if section.is_empty() {
+                            "negative://settings".to_string()
+                        } else {
+                            format!("negative://settings#{section}")
+                        };
+                        let target_title = if section.is_empty() {
+                            "Ayarlar".to_string()
+                        } else {
+                            section.to_string()
+                        };
+                        if let Some(pos) = tabs.iter().position(|t| t.url.starts_with("negative://settings")) {
+                            tabs[pos].url = target_url;
+                            tabs[pos].title = target_title;
+                            tabs[pos].view = None;
+                            tabs[pos].is_settings = true;
+                            active = pos;
+                        } else {
+                            let id = next_id;
+                            next_id += 1;
+                            tabs.push(Tab {
+                                id,
+                                title: target_title,
+                                url: target_url,
+                                favicon: String::new(),
+                                pinned: false,
+                                excluded: false,
+                                loading: false,
+                                load_started: None,
+                                load_ms: None,
+                                stats_epoch: 1,
+                                is_settings: true,
+                                view: None,
+                            });
+                            active = tabs.len() - 1;
+                        }
+                        overlay = false;
+                    }
+                    "home" => {
+                        if let Some(t) = tabs.get_mut(active) {
+                            t.view = None;
+                            t.url.clear();
+                            t.favicon.clear();
+                            t.title = "Yeni sekme".into();
+                            t.loading = false;
+                            t.is_settings = false;
+                        }
+                        overlay = false;
+                        editor = false;
+                        popup_kind = PopupKind::None;
+                    }
+                    "go" => {
+                        if let Some(target) = resolve_input(arg) {
+                            let host_title = Url::parse(&target)
+                                .ok()
+                                .and_then(|u| u.host_str().map(str::to_string))
+                                .unwrap_or_else(|| target.clone());
+                            let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
+                            overlay = false;
+                            popup_kind = PopupKind::None;
+                            if let Some(t) = tabs.get_mut(active) {
+                                t.is_settings = false;
+                                t.url = target.clone();
+                                t.title = host_title;
+                                t.favicon = favicon_for(&target);
+                                t.loading = true;
+                                t.load_started = Some(Instant::now());
+                                if let Some(v) = &t.view {
+                                    let _ = v.load_url(&target);
+                                } else if let Ok(v) = create_tab_webview(
+                                    &window,
+                                    &target,
+                                    t.id,
+                                    pb,
+                                    proxy.clone(),
+                                    dl_counter.clone(),
+                                ) {
+                                    t.view = Some(v);
+                                }
+                            }
+                        }
+                    }
+                    "back" | "forward" | "reload" => {
+                        if let Some(v) = tabs.get(active).and_then(|t| t.view.as_ref()) {
+                            let js = match op {
                                 "back" => "history.back()",
                                 "forward" => "history.forward()",
                                 _ => "location.reload()",
@@ -463,34 +1015,242 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
                             let _ = v.evaluate_script(js);
                         }
                     }
-                } else if let Some(raw) = msg.strip_prefix("go:") {
-                    let target = resolve_input(raw);
-                    let host_title = Url::parse(&target)
-                        .ok()
-                        .and_then(|u| u.host_str().map(str::to_string))
-                        .unwrap_or_else(|| target.clone());
-                    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-                    if let Some(t) = tabs.iter_mut().find(|t| t.id == active_id) {
-                        t.url = target.clone();
-                        t.title = host_title;
-                        if let Some(v) = &t.view {
-                            let _ = v.load_url(&target);
-                        } else if let Ok(v) = build_child(
-                            WebViewBuilder::new()
-                                .with_url(&target)
-                                .with_bounds(Rect {
-                                    position: LogicalPosition::new(0.0, 118.0).into(),
-                                    size: LogicalSize::new(s.width, (s.height - 118.0).max(1.0)).into(),
-                                }),
-                            &window,
-                        )
-                        {
-                            t.view = Some(v);
+                    "select" => {
+                        if let Some(i) = ix {
+                            active = i;
+                            popup_kind = PopupKind::None;
+                            overlay = false;
                         }
                     }
-                    sync_ui(&shell, &tabs, active_id);
-                    layout(&window, &shell, &tabs, active_id, overlay);
+                    "close" => {
+                        let target_i = ix.unwrap_or(active);
+                        if tabs.len() > 1 {
+                            let removed = tabs.remove(target_i);
+                            if !removed.url.is_empty() && !removed.is_settings {
+                                closed.push(removed.url);
+                            }
+                            if active >= tabs.len() {
+                                active = tabs.len() - 1;
+                            }
+                            overlay = tabs[active].is_settings;
+                        } else if let Some(t) = tabs.get_mut(0) {
+                            t.view = None;
+                            t.url.clear();
+                            t.favicon.clear();
+                            t.title = "Yeni sekme".into();
+                            t.is_settings = false;
+                            overlay = false;
+                        }
+                        popup_kind = PopupKind::None;
+                    }
+                    "duplicate" => {
+                        if let Some(i) = ix {
+                            let url = tabs[i].url.clone();
+                            if !url.is_empty() && !tabs[i].is_settings {
+                                let id = next_id;
+                                next_id += 1;
+                                let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
+                                let v = create_tab_webview(&window, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
+                                tabs.push(Tab {
+                                    id,
+                                    title: tabs[i].title.clone(),
+                                    url: url.clone(),
+                                    favicon: favicon_for(&url),
+                                    pinned: false,
+                                    excluded: false,
+                                    loading: true,
+                                    load_started: Some(Instant::now()),
+                                    load_ms: None,
+                                    stats_epoch: 1,
+                                    is_settings: false,
+                                    view: v,
+                                });
+                                active = tabs.len() - 1;
+                                overlay = false;
+                            }
+                        }
+                    }
+                    "pin" => {
+                        if let Some(i) = ix {
+                            tabs[i].pinned = !tabs[i].pinned;
+                        }
+                    }
+                    "exclude" => {
+                        if let Some(i) = ix {
+                            if let Ok(u) = Url::parse(&tabs[i].url) {
+                                if let Some(h) = u.host_str().map(str::to_string) {
+                                    if !excluded_hosts.remove(&h) {
+                                        excluded_hosts.insert(h.clone());
+                                    }
+                                    for t in &mut tabs {
+                                        t.excluded = Url::parse(&t.url)
+                                            .ok()
+                                            .and_then(|tu| tu.host_str().map(|th| excluded_hosts.contains(th)))
+                                            .unwrap_or(false);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "move" => {
+                        if let (Some(i), Some(j_id)) = (ix, ids.next()) {
+                            if let Some(j) = tabs.iter().position(|t| t.id == j_id) {
+                                let cur_id = tabs[active].id;
+                                let t = tabs.remove(i);
+                                let dest = j.min(tabs.len());
+                                tabs.insert(dest, t);
+                                active = tabs.iter().position(|t| t.id == cur_id).unwrap_or(0);
+                            }
+                        }
+                    }
+                    "restore" => {
+                        if let Some(url) = closed.pop() {
+                            let id = next_id;
+                            next_id += 1;
+                            let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
+                            let v = create_tab_webview(&window, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
+                            tabs.push(Tab {
+                                id,
+                                title: url.clone(),
+                                url: url.clone(),
+                                favicon: favicon_for(&url),
+                                pinned: false,
+                                excluded: false,
+                                loading: true,
+                                load_started: Some(Instant::now()),
+                                load_ms: None,
+                                stats_epoch: 1,
+                                is_settings: false,
+                                view: v,
+                            });
+                            active = tabs.len() - 1;
+                            overlay = false;
+                        }
+                    }
+                    "menu-open" => {
+                        popup_kind = if popup_kind == PopupKind::BrowserMenu { PopupKind::None } else { PopupKind::BrowserMenu };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "bookmarks-more-open" => {
+                        popup_kind = if popup_kind == PopupKind::BookmarksOverflow { PopupKind::None } else { PopupKind::BookmarksOverflow };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "downloads-open" => {
+                        publish_downloads(&shell, &downloads);
+                        popup_kind = if popup_kind == PopupKind::Downloads { PopupKind::None } else { PopupKind::Downloads };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "shields-open" => {
+                        popup_kind = if popup_kind == PopupKind::Shields { PopupKind::None } else { PopupKind::Shields };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "extpopup-open" => {
+                        popup_kind = if popup_kind == PopupKind::Extensions { PopupKind::None } else { PopupKind::Extensions };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "stats-open" => {
+                        popup_kind = if popup_kind == PopupKind::Statistics { PopupKind::None } else { PopupKind::Statistics };
+                        if popup_kind != PopupKind::None { sync_popup(&shell, popup_kind); }
+                    }
+                    "tab-menu-open" => {
+                        let mut parts = arg.split_whitespace();
+                        if let (Some(id), Some(x)) = (
+                            parts.next().and_then(|v| v.parse::<u32>().ok()),
+                            parts.next().and_then(|v| v.parse::<u32>().ok()),
+                        ) {
+                            popup_kind = PopupKind::TabMenu { id, x };
+                            sync_popup(&shell, popup_kind);
+                        }
+                    }
+                    "extpopup-close" | "extpopup-cancel" => {
+                        popup_kind = PopupKind::None;
+                    }
+                    "extpopup-ready" => {
+                        sync_popup(&shell, popup_kind);
+                    }
+                    "menu-state" | "downloads-state" | "shields-state" | "stats-state" | "extpopup-state" | "tab-menu-state" => {
+                        if let Some(pv) = &popup {
+                            send_js_msg(pv, &format!("{op} {arg}"));
+                        }
+                        return;
+                    }
+                    "menu-item" => {
+                        popup_kind = PopupKind::None;
+                        send_js_msg(&shell, &format!("menu-select:{arg}"));
+                    }
+                    "tab-menu-item" => {
+                        popup_kind = PopupKind::None;
+                        if let Some((target, act)) = arg.split_once(' ') {
+                            let _ = proxy.send_event(UserEvent::ShellIpc(format!("{act} {target}")));
+                        }
+                    }
+                    "downloads-all" => {
+                        popup_kind = PopupKind::None;
+                        send_js_msg(&shell, "show-downloads");
+                    }
+                    "dl-open" | "dl-reveal" => {
+                        if let Ok(dl_id) = arg.trim().parse::<u64>() {
+                            if let Some(d) = downloads.iter().find(|d| d.id == dl_id) {
+                                open_external(&d.path, op == "dl-reveal");
+                            }
+                        }
+                    }
+                    "extpopup-manage" => {
+                        popup_kind = PopupKind::None;
+                        send_js_msg(&shell, "extpopup-manage");
+                    }
+                    "extpopup-pin" => {
+                        send_js_msg(&shell, &format!("extpopup-pin:{arg}"));
+                    }
+                    "brave-act" => {
+                        send_js_msg(&shell, &format!("brave-act:{arg}"));
+                    }
+                    "editor-open" => {
+                        if let Some(v) = tabs.get(active).and_then(|t| t.view.as_ref()) {
+                            editor = true;
+                            popup_kind = PopupKind::None;
+                            let _ = v.evaluate_script(visual_editor::PAGE_EDITOR_SCRIPT);
+                            send_js_msg(&shell, "editor-opened");
+                        } else {
+                            send_js_msg(&shell, "notice:Düzenlemek için önce bir web sitesi açın.");
+                        }
+                    }
+                    "editor-close" => {
+                        editor = false;
+                        if let Some(v) = tabs.get(active).and_then(|t| t.view.as_ref()) {
+                            let _ = v.evaluate_script("window.__negEd&&window.__negEd.destroy();");
+                        }
+                        send_js_msg(&shell, "editor-closed");
+                    }
+                    "editor-eval" => {
+                        if let Some(v) = tabs.get(active).and_then(|t| t.view.as_ref()) {
+                            if let Ok(encoded) = serde_json::to_string(arg) {
+                                let script = format!(
+                                    "(()=>{{try{{const m=JSON.parse({encoded});if(window.__negEd)window.__negEd.exec(m.cmd,m.data);}}catch(_){{}}}})()"
+                                );
+                                let _ = v.evaluate_script(&script);
+                            }
+                        }
+                        return;
+                    }
+                    "update-check" => {
+                        spawn_update_check(proxy.clone(), arg.trim() == "manual");
+                        return;
+                    }
+                    "update-install" => {
+                        let url = if arg.trim().starts_with("http") {
+                            arg.trim()
+                        } else {
+                            "https://github.com/sigmamen728-sudo/negative-browser/releases/latest"
+                        };
+                        open_external(url, false);
+                        return;
+                    }
+                    _ => return,
                 }
+
+                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
+                refresh(&shell, &tabs, active, pages_loaded, total_load_ms, &mut last_state);
             }
             _ => {}
         }
