@@ -178,35 +178,6 @@ jobs:
           name: NEGATIVE-linux-aarch64-beta
           path: macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
 
-  freebsd-x64:
-    name: FreeBSD x86_64 (Beta)
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build in FreeBSD VM
-        id: bsd
-        uses: vmactions/freebsd-vm@v1
-        with:
-          usesh: true
-          mem: 4096
-          prepare: |
-            pkg install -y rust pkgconf webkit2-gtk_41 gtk3
-          run: |
-            cd macos
-            cargo build --release
-            mkdir -p dist/pkg
-            cp target/release/negative-macos dist/pkg/negative
-            chmod +x dist/pkg/negative
-            tar -czf dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz -C dist/pkg negative
-            sha256 dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz
-      - uses: actions/upload-artifact@v4
-        if: steps.bsd.outcome == 'success'
-        with:
-          name: NEGATIVE-freebsd-x86_64-beta
-          path: macos/dist/NEGATIVE-v1.4.0-freebsd-x86_64-beta.tar.gz
-
   linux-x86:
     name: Linux x86 (32-bit Beta)
     runs-on: ubuntu-latest
