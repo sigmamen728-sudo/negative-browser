@@ -1509,6 +1509,8 @@ pub(crate) unsafe fn apply_window_backdrop(hwnd: HWND, mode: u8, dark: bool) {
     let _ = DwmSetWindowAttribute(hwnd, 20, &dark_val, 4);
     let corner = 2i32; // DWMWCP_ROUND
     let _ = DwmSetWindowAttribute(hwnd, 33, &corner, 4);
+    let no_border = 0xFFFFFFFEu32 as i32; // DWMWA_COLOR_NONE — eliminates white outline in screenshot/inactive mode
+    let _ = DwmSetWindowAttribute(hwnd, 34, &no_border, 4);
     let margins = if mode > 0 {
         Margins { left: -1, right: -1, top: -1, bottom: -1 }
     } else {
