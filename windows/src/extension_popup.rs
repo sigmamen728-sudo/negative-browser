@@ -6,7 +6,7 @@ use windows::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Gdi::{ClientToScreen, GetStockObject, HBRUSH, BLACK_BRUSH, UpdateWindow},
         System::LibraryLoader::GetModuleHandleW,
-        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+        UI::WindowsAndMessaging::*,
     },
 };
 
@@ -50,7 +50,7 @@ impl ExtensionPopup {
                 hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
                 ..Default::default()
             });
-            let scale = GetDpiForWindow(owner) as i32;
+            let scale = crate::compat::dpi_for_window(owner);
             self.window = CreateWindowExW(WS_EX_TOOLWINDOW, class, w!("Extensions"),
                 WS_POPUP | WS_BORDER, 0, 0, 350 * scale / 96, 360 * scale / 96,
                 Some(owner), None, Some(instance), None)?;
@@ -125,7 +125,7 @@ impl ExtensionPopup {
         let Some(controller) = &self.controller else { return };
         let mut client = RECT::default();
         if GetClientRect(owner, &mut client).is_err() { return; }
-        let scale = GetDpiForWindow(owner) as i32;
+        let scale = crate::compat::dpi_for_window(owner);
         let (width,height)=match self.kind {
             Kind::Extensions=>(350,360),
             Kind::BrowserMenu=>(286,440),
@@ -160,7 +160,7 @@ impl ExtensionPopup {
         let mut popup_rect = RECT::default();
         let _ = GetClientRect(self.window, &mut popup_rect);
         let _ = controller.SetBounds(popup_rect);
-        SetWindowLongPtrW(self.window, GWLP_USERDATA, isize::from(self.kind == Kind::Statistics));
+        crate::compat::set_window_long_ptr(self.window, GWLP_USERDATA, isize::from(self.kind == Kind::Statistics));
         let _ = ShowWindow(self.window, if tab_menu { SW_SHOW } else { SW_SHOWNOACTIVATE });
         let _ = controller.SetIsVisible(true);
         if tab_menu {
@@ -185,7 +185,7 @@ impl ExtensionPopup {
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_CLOSE || (msg == WM_ACTIVATE && (wp.0 & 0xffff) == WA_INACTIVE as usize
-        && GetWindowLongPtrW(hwnd, GWLP_USERDATA) == 0) {
+        && crate::compat::get_window_long_ptr(hwnd, GWLP_USERDATA) == 0) {
         let _ = ShowWindow(hwnd, SW_HIDE);
         return LRESULT(0);
     }
