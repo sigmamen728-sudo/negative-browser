@@ -1,4 +1,4 @@
-use windows::{core::{w,Interface,PCWSTR,PWSTR,Result},Win32::{Foundation::{HWND,RECT},UI::{HiDpi::GetDpiForWindow,WindowsAndMessaging::{GetClientRect,GetWindow,IsZoomed,SetWindowPos,GW_CHILD,HWND_BOTTOM,SWP_NOACTIVATE,SWP_NOMOVE,SWP_NOSIZE}}}};
+use windows::{core::{w,Interface,PCWSTR,PWSTR,Result},Win32::{Foundation::{HWND,RECT},UI::WindowsAndMessaging::{GetClientRect,GetWindow,IsZoomed,SetWindowPos,GW_CHILD,HWND_BOTTOM,SWP_NOACTIVATE,SWP_NOMOVE,SWP_NOSIZE}}};
 use webview2_com::{Microsoft::Web::WebView2::Win32::*,*};
 use crate::{post,Event};
 
@@ -40,7 +40,7 @@ impl Ui {
  }
  pub unsafe fn layout(&self)->RECT{
  let mut rect=RECT::default();let _=GetClientRect(self.hwnd,&mut rect);
- let dpi=GetDpiForWindow(self.hwnd) as i32;
+ let dpi=crate::compat::dpi_for_window(self.hwnd);
  // Leave a thin native resize border around all 4 edges when restored so WM_NCHITTEST works
  let pad=if self.chromeless || IsZoomed(self.hwnd).as_bool() { 0 } else { (3*dpi+48)/96 };
  rect.left += pad;
