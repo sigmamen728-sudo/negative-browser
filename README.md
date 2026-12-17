@@ -18,6 +18,37 @@
 
 ---
 
+<p align="center">
+  <img src="assets/demo.gif" alt="NEGATIVE Browser demo: welcome screen, browsing and Shields" width="820" />
+</p>
+
+<table>
+  <tr>
+    <td><img src="assets/screenshot-home.png" alt="New tab page" /></td>
+    <td><img src="assets/screenshot-shields.png" alt="NEGATIVE Shields popup" /></td>
+  </tr>
+</table>
+
+---
+
+## Benchmarks (real measurements)
+
+Measured on Windows 11, Intel Core i5-13420H, 15.7 GB RAM, clean profiles, 5 seconds idle on `about:blank` / New Tab. Your numbers will vary.
+
+| | NEGATIVE v1.4.0 | Chrome | Brave | Firefox |
+| --- | --- | --- | --- | --- |
+| Download (installer / exe) | **2.98 MB** installer, 1.79 MB exe | n/a | n/a | n/a |
+| Install folder on disk | **6.2 MB** | 531 MB | 1,677 MB | 372 MB |
+| Cold first launch to window | **243 ms** | 869 ms | not measured | not measured |
+| Warm launch to window | **126 ms** | not measured | not measured | not measured |
+| Idle RAM, whole process tree | 494 MB (7 processes) | 561 MB (8 processes) | not measured | not measured |
+| Idle RAM, browser host process | **30 MB** (Rust) | 177 MB | not measured | not measured |
+
+Honest notes:
+- NEGATIVE uses the WebView2 (Chromium) runtime already installed with Windows 10/11, so its install size does not include the web engine. Page rendering memory is therefore similar to other Chromium browsers.
+- The install folder size for Brave includes every installed version folder. Brave and Firefox launch times could not be captured reliably by the script and are left blank instead of guessed.
+---
+
 ## Downloads (v1.4.0 - all system reales but don t bsd)
 
 | Platform / CPU | File | Status | Size | SHA-256 |
