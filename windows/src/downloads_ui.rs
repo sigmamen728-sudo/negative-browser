@@ -7,20 +7,28 @@
 //!    badge directly on the toolbar `#downloadsButton` (always visible on every site).
 //! 3. Supports 1-click "Klasörde Göster" (Explorer `/select,`) and "Aç".
 
+#[cfg(target_os = "windows")]
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "windows")]
 use std::process::Command;
+#[cfg(target_os = "windows")]
 use windows::core::{PCWSTR, PWSTR};
+#[cfg(target_os = "windows")]
 use windows::Win32::Foundation::HWND;
+#[cfg(target_os = "windows")]
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+#[cfg(target_os = "windows")]
 use windows::Win32::UI::Controls::Dialogs::{
     CommDlgExtendedError, GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT,
     OFN_PATHMUSTEXIST, OPENFILENAMEW,
 };
 
+#[cfg(target_os = "windows")]
 fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
+#[cfg(target_os = "windows")]
 fn sanitize_filename(name: &str) -> String {
     let cleaned: String = name
         .chars()
@@ -38,6 +46,7 @@ fn sanitize_filename(name: &str) -> String {
     }
 }
 
+#[cfg(target_os = "windows")]
 fn default_downloads_dir() -> String {
     if let Ok(profile) = std::env::var("USERPROFILE") {
         let dl = PathBuf::from(profile).join("Downloads");
@@ -51,6 +60,7 @@ fn default_downloads_dir() -> String {
 
 /// Spawns a dedicated STA dialog thread so the modal Windows Save-As dialog
 /// never blocks WebView2's synchronous callback stack and never deadlocks across threads.
+#[cfg(target_os = "windows")]
 pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || unsafe {
@@ -148,6 +158,7 @@ pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: Strin
     });
 }
 
+#[cfg(target_os = "windows")]
 pub fn reveal_in_explorer(path: &str) {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -165,6 +176,7 @@ pub fn reveal_in_explorer(path: &str) {
     }
 }
 
+#[cfg(target_os = "windows")]
 pub fn open_file(path: &str) {
     let trimmed = path.trim();
     if trimmed.is_empty() {
