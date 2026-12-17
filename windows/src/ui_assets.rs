@@ -1593,7 +1593,7 @@ if(ready&&!cfg.onboarded&&a&&!a[3]&&p.get('home')==='1'&&!$('#welcome')?.open)st
 if(!center.hidden&&view===names[15])paintTaskRows();
 for(const id of timingCache.keys())if(!rows.some(t=>t[0]===id))timingCache.delete(id);
 let storeButton=$('#storebutton');if(!storeButton){storeButton=btn(BRAND+' · '+tr('Eklentiyi ekle'),()=>send('storefetch '+current()[3]),$('nav'));storeButton.id='storebutton';pinnedBar.before(storeButton);storeButton.style.width='auto';storeButton.style.fontSize='13px'}storeButton.hidden=!a?.[3]?.startsWith('https://chromewebstore.google.com/detail/');const zoomKey=p.get('home')==='0'&&a&&a[0]+'|'+host(a[3]);if(zoomKey&&zoomKey!==lastZoom){lastZoom=zoomKey;if(host(a[3]))send('zoom '+(cfg.sites[host(a[3])]||1));}if(!center.hidden&&view===names[4]&&$('#livePerf'))$('#livePerf').textContent=perf;return}
-if(data.startsWith('transfers:')&&view===names[3]&&!center.hidden){body.replaceChildren();let ds=new URLSearchParams(data.slice(10)).getAll('d');if(!ds.length)line(tr('Bu oturumda indirme yok.'));for(let r of ds){let [id,st,b,total,resume,file]=r.split('\t');const stateTag=st==='2'?' · ✓ '+tr('Tamamlandı','Completed'):st==='1'?' · '+tr('İptal edildi','Cancelled'):' · '+tr('İndiriliyor…','Downloading…');let d=line(file.split(/[\\/]/).pop()+' · '+(+b<1024?b+' B':Math.round(b/1024)+' KiB')+(+total>0?' / '+Math.round(total/1024)+' KiB':'')+stateTag);if(st==='0'){btn(tr('Duraklat'),()=>send('pause '+id),d);btn(tr('İptal'),()=>send('cancel '+id),d)}if(st==='2'){btn(tr('Aç','Open'),()=>send('dl-open '+id),d);btn(tr('Klasörde göster','Show in folder'),()=>send('dl-reveal '+id),d)}if(resume==='true')btn(tr('Sürdür'),()=>send('resume '+id),d)}return}
+if(data.startsWith('transfers:')&&view===names[3]&&!center.hidden){body.replaceChildren();let ds=new URLSearchParams(data.slice(10)).getAll('d');const fmtSz=v=>{let n=Math.max(0,Number(v)||0);const u=['B','KB','MB','GB','TB','PB'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++;}return (i===0?Math.round(n):n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2))+' '+u[i];};if(!ds.length)line(tr('Bu oturumda indirme yok.'));for(let r of ds){let [id,st,b,total,resume,file]=r.split('\t');const stateTag=st==='2'?' · ✓ '+tr('Tamamlandı','Completed'):st==='1'?' · '+tr('İptal edildi','Cancelled'):' · '+tr('İndiriliyor…','Downloading…');const pct=(+total>0&&st==='0')?(' ('+Math.min(100,Math.round((+b/+total)*100))+'%)'):'';let d=line(file.split(/[\\/]/).pop()+' · '+fmtSz(b)+(+total>0?' / '+fmtSz(total):'')+pct+stateTag);if(st==='0'){btn(tr('Duraklat'),()=>send('pause '+id),d);btn(tr('İptal'),()=>send('cancel '+id),d)}if(st==='2'){btn(tr('Aç','Open'),()=>send('dl-open '+id),d);btn(tr('Klasörde göster','Show in folder'),()=>send('dl-reveal '+id),d)}if(resume==='true')btn(tr('Sürdür'),()=>send('resume '+id),d)}return}
 if(!data.startsWith('result:'))return;let [,type,id,raw]=data.match(/^result:([^:]+):(\d+):([\s\S]*)$/)||[];try{let r=JSON.parse(raw);if(type?.startsWith('navtiming-')){
     const epoch=type.slice(10),tab=rows.find(t=>t[0]===id);
     if(tab?.[6]===epoch){
@@ -2559,11 +2559,11 @@ function renderDownloads(data){
     list.replaceChildren();
     const items=Array.isArray(data.items)?data.items:[];
     const fmt=b=>{
-        const n=Number(b)||0;
-        if(n<1024)return n+' B';
-        if(n<1048576)return (n/1024).toFixed(1)+' KB';
-        if(n<1073741824)return (n/1048576).toFixed(2)+' MB';
-        return (n/1073741824).toFixed(2)+' GB';
+        let n=Math.max(0,Number(b)||0);
+        const u=['B','KB','MB','GB','TB','PB'];
+        let i=0;
+        while(n>=1024&&i<u.length-1){n/=1024;i++;}
+        return (i===0?Math.round(n):n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2))+' '+u[i];
     };
     const badgeOf=name=>{
         const ext=(name.split('.').pop()||'').toUpperCase();
