@@ -23,8 +23,8 @@
 | Platform | File | Size | SHA-256 |
 | --- | --- | --- | --- |
 | **Windows (x64 Installer)** | [NEGATIVE-v1.3.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.3.0/NEGATIVE-v1.3.0-Setup.exe) | 2.98 MB | `a0961608efedd5741de2eadc15709f54dc9c17ad282f3a6425582e1712a9f198` |
-| **macOS (Apple Silicon M1/M2/M3/M4)** | [NEGATIVE-v1.3.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.3.0/NEGATIVE-v1.3.0-macOS-aarch64.dmg) | 2,27 MB | `d0905246980930367acd086f2e209756d7de57260175f892baf4e78a944525d7` |
-| **Source Code (100% Rust)** | [NEGATIVE-v1.3.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.3.0/NEGATIVE-v1.3.0-source.zip) | 2,27 MB | `d0905246980930367acd086f2e209756d7de57260175f892baf4e78a944525d7` |
+| **macOS (Apple Silicon M1/M2/M3/M4)** | [NEGATIVE-v1.3.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.3.0/NEGATIVE-v1.3.0-macOS-aarch64.dmg) | 2.27 MB | `d0905246980930367acd086f2e209756d7de57260175f892baf4e78a944525d7` |
+| **Source Code (100% Rust)** | [NEGATIVE-v1.3.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.3.0/NEGATIVE-v1.3.0-source.zip) | 586 KB | `71f33b5f730c0ab220e9c452f2026632ac7db3ab97600b27cc9c15c6548bcb2f` |
 
 > **Upgrading from an older version:** The Windows installer automatically upgrades your existing NEGATIVE installation while preserving all bookmarks, settings, extensions, and browsing data.
 
