@@ -32,7 +32,7 @@ jobs:
           path: windows/target/x86_64-pc-windows-msvc/release/negative.exe
 
   macos:
-    name: macOS (Apple Silicon)
+    name: macOS (Apple Silicon ARM64)
     runs-on: macos-latest
     defaults:
       run:
@@ -40,9 +40,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build release binary
-        run: cargo build --release
+        with:
+          targets: aarch64-apple-darwin
+      - name: Build macOS DMG with AppIcon
+        run: |
+          chmod +x build-dmg.sh
+          ./build-dmg.sh aarch64-apple-darwin
+      - name: Print SHA-256
+        run: shasum -a 256 dist/NEGATIVE-v1.3.0-macOS-aarch64.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: NEGATIVE-macos-aarch64
-          path: macos/target/release/negative
+          name: NEGATIVE-macos-aarch64-dmg
+          path: macos/dist/NEGATIVE-v1.3.0-macOS-aarch64.dmg
