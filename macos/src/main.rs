@@ -7,8 +7,24 @@ use tao::{
 };
 #[cfg(target_os = "macos")]
 use tao::platform::macos::WindowBuilderExtMacOS;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+use tao::platform::unix::WindowExtUnix;
 use url::Url;
 use wry::{Rect, WebView, WebViewBuilder};
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+use wry::WebViewBuilderExtUnix;
 
 enum UserEvent {
     Ipc(String),
@@ -21,9 +37,33 @@ struct Tab {
     view: Option<WebView>,
 }
 
+fn build_child<'a>(builder: WebViewBuilder<'a>, window: &tao::window::Window) -> wry::Result<WebView> {
+    #[cfg(target_os = "macos")]
+    {
+        builder.build_as_child(window)
+    }
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        let vbox = window.default_vbox().expect("GTK default_vbox unavailable");
+        builder.build_gtk(vbox)
+    }
+}
+
 fn prefs_path() -> PathBuf {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    #[cfg(target_os = "macos")]
     let dir = home.join("Library").join("Application Support").join("NEGATIVE");
+    #[cfg(not(target_os = "macos"))]
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"))
+        .join("NEGATIVE");
     let _ = std::fs::create_dir_all(&dir);
     dir.join("prefs.json")
 }
@@ -312,8 +352,8 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
         })
         .with_ipc_handler(move |req| {
             let _ = proxy.send_event(UserEvent::Ipc(req.body().to_string()));
-        })
-        .build_as_child(&window)?;
+        });
+    let shell = build_child(shell, &window)?;
 
     let mut tabs = vec![Tab { id: 1, title: "Yeni sekme".into(), url: String::new(), view: None }];
     let mut active_id: u32 = 1;
@@ -435,13 +475,15 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
                         t.title = host_title;
                         if let Some(v) = &t.view {
                             let _ = v.load_url(&target);
-                        } else if let Ok(v) = WebViewBuilder::new()
-                            .with_url(&target)
-                            .with_bounds(Rect {
-                                position: LogicalPosition::new(0.0, 118.0).into(),
-                                size: LogicalSize::new(s.width, (s.height - 118.0).max(1.0)).into(),
-                            })
-                            .build_as_child(&window)
+                        } else if let Ok(v) = build_child(
+                            WebViewBuilder::new()
+                                .with_url(&target)
+                                .with_bounds(Rect {
+                                    position: LogicalPosition::new(0.0, 118.0).into(),
+                                    size: LogicalSize::new(s.width, (s.height - 118.0).max(1.0)).into(),
+                                }),
+                            &window,
+                        )
                         {
                             t.view = Some(v);
                         }
@@ -454,4 +496,3 @@ applyTheme(); renderBookmarks(); renderThemeGrid(); send('ready');
         }
     });
 }
-
