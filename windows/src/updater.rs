@@ -4,10 +4,14 @@
 //! (with automatic fallback to the rate-limit-free `/releases/latest` redirect URL),
 //! compares semantic versions against `CARGO_PKG_VERSION`, and offers a 1-click upgrade.
 
+#[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
+#[cfg(target_os = "windows")]
 use std::process::Command;
+#[cfg(target_os = "windows")]
 use windows::Win32::Foundation::HWND;
 
+#[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const LATEST_API_URL: &str =
@@ -215,6 +219,7 @@ fn json_escape(s: &str) -> String {
 }
 
 /// Rate-limit-free fallback: follow `releases/latest` redirect to extract `tag_name` & `html_url`.
+#[cfg(target_os = "windows")]
 fn fetch_latest_via_redirect(ua: &str) -> Option<(String, String, String, String)> {
     let out = Command::new("curl.exe")
         .args([
@@ -244,6 +249,7 @@ fn fetch_latest_via_redirect(ua: &str) -> Option<(String, String, String, String
 }
 
 /// Fetches `(tag_name, html_url, setup_url, setup_sha256)` from GitHub Releases.
+#[cfg(target_os = "windows")]
 fn fetch_latest_release() -> Option<(String, String, String, String)> {
     let ua = format!("User-Agent: NEGATIVE-Browser/{CURRENT_VERSION}");
     if let Ok(o) = Command::new("curl.exe")
@@ -275,6 +281,7 @@ fn fetch_latest_release() -> Option<(String, String, String, String)> {
 
 /// Spawns an asynchronous check against GitHub's latest release endpoint.
 /// If `manual == true`, notifies the user even when already up to date or offline.
+#[cfg(target_os = "windows")]
 pub fn spawn_check(hwnd: HWND, manual: bool) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
@@ -315,6 +322,7 @@ pub fn spawn_check(hwnd: HWND, manual: bool) {
 
 /// Downloads the official Windows Setup `.exe` from GitHub Releases, verifies its
 /// SHA-256 digest against the GitHub Release asset metadata, and only then launches it.
+#[cfg(target_os = "windows")]
 pub fn spawn_download_and_install(hwnd: HWND, arg: String) {
     let hwnd_raw = hwnd.0 as isize;
     std::thread::spawn(move || {
