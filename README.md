@@ -60,16 +60,16 @@ Honest notes:
 | **macOS Universal (Apple Silicon + Intel)** | [NEGATIVE-v1.4.0-macOS-universal.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-universal.dmg) | Recommended | 3.13 MB | `34f3249464a625f38065c2b0cbf18e6823388cb47426f09ed8882eeafdc79a73` |
 | **macOS Apple Silicon (M1/M2/M3/M4)** | [NEGATIVE-v1.4.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-aarch64.dmg) | Stable | 2.47 MB | `2c60ad476113b26e4e17d8de44bd908cf0b78e717bdf9e2fd668afd4c0209372` |
 | **macOS Intel (x86_64 64-bit)** | [NEGATIVE-v1.4.0-macOS-x86_64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-x86_64.dmg) | Stable | 2.51 MB | `b9e32e3d4df905c51eb133946a1e59128cecebc12046bf9ce800f55a92cd1fe3` |
-| **Linux (x86_64 64-bit)** | [NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz) | Beta | 596 KB | `cccb4bf8fd12fa6c950e2ad795a78b9acdbec45eb9e0c5948b41ea5eba3308d2` |
-| **Linux (ARM64 64-bit)** | [NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz) | Beta | 573 KB | `0bfb74a3040322ea14a2a40072099caa8ea5e7afc6c737e69dd135df8108a585` |
-| **Source Code (100% Pure Rust)** | [NEGATIVE-v1.4.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-source.zip) | Source | 592 KB | `001bafe607c1b8af4fa5f8efb61095c2f1e358e590fe8c44c6761b7710817277` |
+| **Linux (x86_64 64-bit)** | [NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz) | Beta (Auto-Deps) | 825 KB | `6a87162ec3e33ca2f9e48408a3cff8fc8b32acfe2fd0f77654a42f084d631f2e` |
+| **Linux (ARM64 64-bit)** | [NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz) | Beta (Auto-Deps) | 789 KB | `aa269f27d753e520834c4ea4f93fdd7d753d7f3220b0606ec366b3edfcdd0fb0` |
+| **Source Code (100% Pure Rust)** | [NEGATIVE-v1.4.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-source.zip) | Source | 599 KB | `c6dab18db8988e6cb0652b7b512df3f10bbb588fd15290c4169b92c172e494a5` |
 
 > **Upgrading from an older version:** The Windows installer automatically upgrades your existing NEGATIVE installation while preserving all bookmarks, settings, extensions, and browsing data.
 
 > **Platform Notes:**
 > - **Windows 7 (Beta):** Uses dynamic DPI shims (`GetDpiForWindow` / `SetProcessDpiAwarenessContext` loaded dynamically) to avoid entry-point errors on older Windows. Requires Windows 7 SP1 and Microsoft WebView2 Runtime 109 (experimental, as upstream Rust/WebView2 ended official Windows 7 support).
 > - **macOS:** Supports macOS 11.0+ on both **Apple Silicon (M1/M2/M3/M4)** and **Intel (x86_64)**. 32-bit macOS is not supported (removed by Apple in macOS Catalina).
-> - **Linux (Beta):** Requires `libwebkit2gtk-4.1` and `libgtk-3` installed on your system. For 32-bit Linux (`i686`), build from source inside `macos/`.
+> - **Linux (Beta):** Ships with a static pure-Rust auto-installer launcher (`negative`). On first launch, it automatically detects and installs missing GTK3 / WebKitGTK 4.1 packages (`apt`, `dnf`, `pacman`, `zypper`, `apk`, `xbps`, `emerge`, `eopkg`) using `pkexec` or `sudo`, and applies `WEBKIT_DISABLE_DMABUF_RENDERER=1` for Wayland/NVIDIA stability. Extract the full folder (`negative` + `negative-bin`) and run `./negative`. For 32-bit Linux (`i686`), build from source inside `macos/`.
 > - **BSD:** Not included in this release.
 
 ---
@@ -120,8 +120,7 @@ cd macos
 
 ### Linux (Beta)
 ```bash
-sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential
-cd macos
-cargo build --release
-./target/release/negative-macos
+cd linux-launcher && cargo build --release
+cd ../macos && cargo build --release
+../linux-launcher/target/release/negative-linux-launcher --install-deps
 ```
