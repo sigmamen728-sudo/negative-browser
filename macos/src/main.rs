@@ -28,24 +28,14 @@ use tao::{
 };
 #[cfg(target_os = "macos")]
 use tao::platform::macos::WindowBuilderExtMacOS;
-#[cfg(any(
-    target_os = "linux",
-    target_os = "dragonfly",
-    target_os = "freebsd",
-    target_os = "netbsd",
-    target_os = "openbsd"
-))]
+#[cfg(not(target_os = "macos"))]
+use gtk::prelude::*;
+#[cfg(not(target_os = "macos"))]
 use tao::platform::unix::WindowExtUnix;
 use url::Url;
 use wry::http::{header::CONTENT_TYPE, Response};
 use wry::{PageLoadEvent, Rect, WebView, WebViewBuilder};
-#[cfg(any(
-    target_os = "linux",
-    target_os = "dragonfly",
-    target_os = "freebsd",
-    target_os = "netbsd",
-    target_os = "openbsd"
-))]
+#[cfg(not(target_os = "macos"))]
 use wry::WebViewBuilderExtUnix;
 
 const BRAND: &str = "NEGATIVE";
@@ -120,21 +110,77 @@ struct DownloadItem {
     total: u64,
 }
 
-fn build_child<'a>(builder: WebViewBuilder<'a>, window: &Window) -> wry::Result<WebView> {
+#[cfg(target_os = "macos")]
+struct HostSurface;
+
+#[cfg(not(target_os = "macos"))]
+struct HostSurface {
+    base_fixed: gtk::Fixed,
+    popup_fixed: gtk::Fixed,
+}
+
+impl HostSurface {
+    fn new(window: &Window) -> Self {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = window;
+            Self
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let vbox = window.default_vbox().expect("GTK default_vbox unavailable");
+            let overlay = gtk::Overlay::new();
+            let base_fixed = gtk::Fixed::new();
+            let popup_fixed = gtk::Fixed::new();
+            overlay.add(&base_fixed);
+            overlay.add_overlay(&popup_fixed);
+            overlay.show();
+            base_fixed.show();
+            popup_fixed.hide();
+            vbox.pack_start(&overlay, true, true, 0);
+            Self {
+                base_fixed,
+                popup_fixed,
+            }
+        }
+    }
+
+    fn set_popup_visible(&self, show: bool) {
+        #[cfg(not(target_os = "macos"))]
+        {
+            if show {
+                self.popup_fixed.show();
+            } else {
+                self.popup_fixed.hide();
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let _ = show;
+        }
+    }
+}
+
+fn build_child<'a>(
+    builder: WebViewBuilder<'a>,
+    window: &Window,
+    surface: &HostSurface,
+    is_popup: bool,
+) -> wry::Result<WebView> {
     #[cfg(target_os = "macos")]
     {
+        let _ = (surface, is_popup);
         builder.build_as_child(window)
     }
-    #[cfg(any(
-        target_os = "linux",
-        target_os = "dragonfly",
-        target_os = "freebsd",
-        target_os = "netbsd",
-        target_os = "openbsd"
-    ))]
+    #[cfg(not(target_os = "macos"))]
     {
-        let vbox = window.default_vbox().expect("GTK default_vbox unavailable");
-        builder.build_gtk(vbox)
+        let _ = window;
+        let container = if is_popup {
+            &surface.popup_fixed
+        } else {
+            &surface.base_fixed
+        };
+        builder.build_gtk(container)
     }
 }
 
@@ -378,6 +424,7 @@ const WEBVIEW_SHIM_JS: &str = r#"(() => {
 
 fn create_tab_webview(
     window: &Window,
+    surface: &HostSurface,
     url: &str,
     tab_id: u32,
     bounds: Rect,
@@ -449,10 +496,15 @@ fn create_tab_webview(
             let _ = p_dl_done.send_event(UserEvent::DownloadFinished(id, dest_str, ok));
         });
 
-    build_child(builder, window)
+    build_child(builder, window, surface, false)
 }
 
 fn main() -> wry::Result<()> {
+    #[cfg(not(target_os = "macos"))]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
@@ -460,7 +512,7 @@ fn main() -> wry::Result<()> {
         .with_title(BRAND)
         .with_inner_size(LogicalSize::new(1240.0, 820.0))
         .with_min_inner_size(LogicalSize::new(640.0, 360.0))
-        .with_transparent(true);
+        .with_transparent(cfg!(target_os = "macos"));
     #[cfg(target_os = "macos")]
     {
         wb = wb
@@ -470,9 +522,10 @@ fn main() -> wry::Result<()> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        wb = wb.with_decorations(false);
+        wb = wb.with_decorations(false).with_resizable(true);
     }
     let window = wb.build(&event_loop).expect("failed to build window");
+    let surface = HostSurface::new(&window);
     let initial_light = matches!(window.theme(), Theme::Light);
 
     let shell_bytes = Arc::new(assemble_shell_html(initial_light));
@@ -484,7 +537,7 @@ fn main() -> wry::Result<()> {
     let sb = shell_bytes.clone();
     let pb = popup_bytes.clone();
     let shell_builder = WebViewBuilder::new()
-        .with_transparent(true)
+        .with_transparent(cfg!(target_os = "macos"))
         .with_initialization_script(WEBVIEW_SHIM_JS)
         .with_custom_protocol("negative".into(), move |_id, req| {
             let path = req.uri().path();
@@ -507,12 +560,12 @@ fn main() -> wry::Result<()> {
         .with_ipc_handler(move |req| {
             let _ = p_shell.send_event(UserEvent::ShellIpc(req.body().to_string()));
         });
-    let shell = build_child(shell_builder, &window)?;
+    let shell = build_child(shell_builder, &window, &surface, false)?;
 
     let p_popup = proxy.clone();
     let pb2 = popup_bytes.clone();
     let popup_builder = WebViewBuilder::new()
-        .with_transparent(true)
+        .with_transparent(cfg!(target_os = "macos"))
         .with_visible(false)
         .with_initialization_script(WEBVIEW_SHIM_JS)
         .with_custom_protocol("negpop".into(), move |_id, _req| {
@@ -530,7 +583,7 @@ fn main() -> wry::Result<()> {
         .with_ipc_handler(move |req| {
             let _ = p_popup.send_event(UserEvent::PopupIpc(req.body().to_string()));
         });
-    let popup = build_child(popup_builder, &window).ok();
+    let popup = build_child(popup_builder, &window, &surface, true).ok();
 
     let mut tabs = vec![Tab {
         id: 1,
@@ -586,6 +639,7 @@ fn main() -> wry::Result<()> {
     }
 
     let layout = |window: &Window,
+                  surface: &HostSurface,
                   shell: &WebView,
                   popup: &Option<WebView>,
                   tabs: &[Tab],
@@ -625,6 +679,7 @@ fn main() -> wry::Result<()> {
         if let Some(pv) = popup {
             if popup_kind == PopupKind::None {
                 let _ = pv.set_visible(false);
+                surface.set_popup_visible(false);
             } else {
                 let (w, h, ptop, right): (f64, f64, f64, f64) = match popup_kind {
                     PopupKind::Extensions => (350.0, 360.0, 88.0, 8.0),
@@ -648,6 +703,7 @@ fn main() -> wry::Result<()> {
                     size: LogicalSize::new(w, h).into(),
                 });
                 let _ = pv.set_visible(true);
+                surface.set_popup_visible(true);
             }
         }
     };
@@ -730,7 +786,7 @@ fn main() -> wry::Result<()> {
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
-                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
+                layout(&window, &surface, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
             }
             Event::WindowEvent { event: WindowEvent::ThemeChanged(theme), .. } => {
                 let is_light = matches!(theme, Theme::Light);
@@ -793,7 +849,7 @@ fn main() -> wry::Result<()> {
                 publish_downloads(&shell, &downloads);
                 popup_kind = PopupKind::Downloads;
                 sync_popup(&shell, popup_kind);
-                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
+                layout(&window, &surface, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
             }
             Event::UserEvent(UserEvent::DownloadFinished(id, path, ok)) => {
                 if let Some(d) = downloads.iter_mut().find(|d| d.id == id) {
@@ -994,6 +1050,7 @@ fn main() -> wry::Result<()> {
                                     let _ = v.load_url(&target);
                                 } else if let Ok(v) = create_tab_webview(
                                     &window,
+                                    &surface,
                                     &target,
                                     t.id,
                                     pb,
@@ -1050,7 +1107,7 @@ fn main() -> wry::Result<()> {
                                 let id = next_id;
                                 next_id += 1;
                                 let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
-                                let v = create_tab_webview(&window, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
+                                let v = create_tab_webview(&window, &surface, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
                                 tabs.push(Tab {
                                     id,
                                     title: tabs[i].title.clone(),
@@ -1108,7 +1165,7 @@ fn main() -> wry::Result<()> {
                             let id = next_id;
                             next_id += 1;
                             let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
-                            let v = create_tab_webview(&window, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
+                            let v = create_tab_webview(&window, &surface, &url, id, pb, proxy.clone(), dl_counter.clone()).ok();
                             tabs.push(Tab {
                                 id,
                                 title: url.clone(),
@@ -1249,7 +1306,7 @@ fn main() -> wry::Result<()> {
                     _ => return,
                 }
 
-                layout(&window, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
+                layout(&window, &surface, &shell, &popup, &tabs, active, bookmarks_bar, overlay, editor, chromeless, focus_mode, popup_kind);
                 refresh(&shell, &tabs, active, pages_loaded, total_load_ms, &mut last_state);
             }
             _ => {}
