@@ -125,25 +125,33 @@ jobs:
     name: Linux x86_64 (64-bit Beta)
     runs-on: ubuntu-latest
     continue-on-error: true
-    defaults:
-      run:
-        working-directory: macos
     steps:
       - uses: actions/checkout@v4
-      - name: Install GTK3 & WebKitGTK deps
+      - name: Install GTK3, WebKitGTK & musl deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential musl-tools
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build Linux x86_64 binary
-        run: cargo build --release
-      - name: Package tar.gz
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Test & build static pure-Rust auto-installer launcher
+        working-directory: linux-launcher
         run: |
-          mkdir -p dist/pkg
-          cp target/release/negative-macos dist/pkg/negative
-          chmod +x dist/pkg/negative
-          tar -czf dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz -C dist/pkg negative
-          sha256sum dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
+          cargo test
+          cargo build --release --target x86_64-unknown-linux-musl
+      - name: Build Linux x86_64 browser binary
+        working-directory: macos
+        run: cargo build --release
+      - name: Package tar.gz with static launcher & verify
+        run: |
+          mkdir -p macos/dist/pkg
+          cp linux-launcher/target/x86_64-unknown-linux-musl/release/negative-linux-launcher macos/dist/pkg/negative
+          cp macos/target/release/negative-macos macos/dist/pkg/negative-bin
+          chmod +x macos/dist/pkg/negative macos/dist/pkg/negative-bin
+          ldd macos/dist/pkg/negative || true
+          macos/dist/pkg/negative --check-deps
+          tar -czf macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz -C macos/dist/pkg negative negative-bin
+          sha256sum macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: NEGATIVE-linux-x86_64-beta
@@ -154,25 +162,33 @@ jobs:
     runs-on: ubuntu-24.04-arm
     continue-on-error: true
     timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: macos
     steps:
       - uses: actions/checkout@v4
-      - name: Install GTK3 & WebKitGTK deps
+      - name: Install GTK3, WebKitGTK & musl deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential musl-tools
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build Linux ARM64 binary
-        run: cargo build --release
-      - name: Package tar.gz
+        with:
+          targets: aarch64-unknown-linux-musl
+      - name: Test & build static pure-Rust auto-installer launcher
+        working-directory: linux-launcher
         run: |
-          mkdir -p dist/pkg
-          cp target/release/negative-macos dist/pkg/negative
-          chmod +x dist/pkg/negative
-          tar -czf dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz -C dist/pkg negative
-          sha256sum dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
+          cargo test
+          cargo build --release --target aarch64-unknown-linux-musl
+      - name: Build Linux ARM64 browser binary
+        working-directory: macos
+        run: cargo build --release
+      - name: Package tar.gz with static launcher & verify
+        run: |
+          mkdir -p macos/dist/pkg
+          cp linux-launcher/target/aarch64-unknown-linux-musl/release/negative-linux-launcher macos/dist/pkg/negative
+          cp macos/target/release/negative-macos macos/dist/pkg/negative-bin
+          chmod +x macos/dist/pkg/negative macos/dist/pkg/negative-bin
+          ldd macos/dist/pkg/negative || true
+          macos/dist/pkg/negative --check-deps
+          tar -czf macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz -C macos/dist/pkg negative negative-bin
+          sha256sum macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: NEGATIVE-linux-aarch64-beta
