@@ -49,7 +49,7 @@ Honest notes:
 - The install folder size for Brave includes every installed version folder. Brave and Firefox launch times could not be captured reliably by the script and are left blank instead of guessed.
 ---
 
-## Downloads (v1.4.0 - all system reales but don t bsd)
+## Downloads (v1.4.0)
 
 | Platform / CPU | File | Status | Size | SHA-256 |
 | --- | --- | --- | --- | --- |
