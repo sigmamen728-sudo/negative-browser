@@ -1,0 +1,13 @@
+[package]
+name = "negative-linux-launcher"
+version = "1.4.0"
+edition = "2021"
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
