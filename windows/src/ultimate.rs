@@ -429,7 +429,7 @@ impl Browser {
  }}
  "setup"=>{let (shortcut,default_browser)=arg.split_once(' ').unwrap_or_default();if (shortcut=="1"||default_browser=="1")&&self.tools.setup.is_none(){self.tools.setup=Some(crate::setup::apply(shortcut=="1",default_browser=="1"));SetTimer(Some(self.ui.hwnd),42,150,None);}}
  "setuppoll"=>{if let Some(message)=self.tools.setup.as_ref().and_then(|rx|rx.try_recv().ok()){self.tools.setup=None;let _=KillTimer(Some(self.ui.hwnd),42);self.ui.send(&format!("notice:{message}"));}}
- "tabgo"=>{if let Some((tab,query))=arg.split_once(' '){if tab.parse::<u32>().ok()==Some(self.tabs[self.active].id){let q=query.trim();if q.eq_ignore_ascii_case("negative://settings")||q.eq_ignore_ascii_case("negative://ayarlar"){let t=&mut self.tabs[self.active];if let Some(p)=t.page.take(){p.hide();}t.url="negative://settings".to_owned();t.title="Ayarlar".to_owned();}else if let Ok(url)=destination(query){self.go(url);}}}}
+ "tabgo"=>{if let Some((tab,query))=arg.split_once(' '){if tab.parse::<u32>().ok()==Some(self.tabs[self.active].id){let q=query.trim();if q.eq_ignore_ascii_case("negative://settings")||q.eq_ignore_ascii_case("negative://ayarlar"){let t=&mut self.tabs[self.active];if let Some(p)=t.page.take(){p.hide();}t.url="negative://settings".to_owned();t.title="Ayarlar".to_owned();}else if let Ok(url)=crate::policy::destination_with_engine(query,self.search_engine){self.go(url);}}}}
  "extprepare"=>{
      self.tools.local_candidate=None;
      let mut folder=PathBuf::from(arg.trim().trim_matches('"'));
@@ -554,7 +554,7 @@ impl Browser {
      if let Some(worker)=&self.background{worker.save(arg.to_owned());}else{crate::background::save_preferences(&self.profile,arg);}
  }}
  "init"=>{if crate::private_session(){self.ui.send("prefs:{\x22onboarded\x22:true,\x22privateWindow\x22:true}");return true;}let settings=std::fs::read_to_string(self.profile.join("negative.settings")).unwrap_or_default();self.ui.send(&format!("prefs:{settings}"));}
- "open"=>{if let Ok(url)=destination(arg){self.new_tab(None);self.go(url);}}
+ "open"=>{if let Ok(url)=crate::policy::destination_with_engine(arg,self.search_engine){self.new_tab(None);self.go(url);}}
  "lock"=>{let id=self.tabs[idx].id;if !self.tools.locks.remove(&id){self.tools.locks.insert(id);}}
  "split"=>{if let Some(previous)=self.tools.split.take(){if let Some(p)=self.tabs.iter().find(|t|t.id==previous).and_then(|t|t.page.as_ref()){p.hide();}}
  if idx!=self.active&&self.tabs[idx].page.is_some(){wake(&mut self.tabs[idx]);self.tools.split=Some(self.tabs[idx].id);}self.arrange();}
