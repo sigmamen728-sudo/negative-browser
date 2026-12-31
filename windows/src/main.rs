@@ -57,7 +57,7 @@ use windows::{
     },
 };
 use monitor::Sample;
-use policy::{destination, Saver, SAMPLE_INTERVAL, SLOW_NAVIGATION};
+use policy::{destination_with_engine, Saver, SearchEngine, SAMPLE_INTERVAL, SLOW_NAVIGATION};
 use web::{Page, Popup};
 
 const EVENT_MESSAGE: u32 = WM_APP + 1;
@@ -267,6 +267,7 @@ struct Browser {
     load_failures: u64,
     row_buffer: String,
     saver: Saver,
+    search_engine: SearchEngine,
     delay:u64, overlay:bool, closed:Vec<String>, excluded:std::collections::HashSet<String>,
     limit: usize,
     tab_limit: usize,
@@ -287,7 +288,7 @@ impl Browser {
             recent_loads:std::collections::VecDeque::with_capacity(12),load_failures:0,row_buffer:String::new(),
             tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, password_autosave:!private_session(),
             fingerprint_shield: true,
-            saver: Saver::Balanced, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
+            saver: Saver::Balanced, search_engine: SearchEngine::Google, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
         };
         if cfg!(feature="clean-release") {
             browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile).is_ok();
@@ -826,7 +827,8 @@ impl Browser {
             Event::Command(cmd)=>{let (op,arg)=cmd.split_once(' ').unwrap_or((&cmd,""));let mut ids=arg.split_whitespace().filter_map(|v|v.parse::<u32>().ok());let ix=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id));
             if self.extra(op,arg){self.refresh();return;}
             match op{
-            "ready"=>{self.ui.last.clear();self.publish_memory();updater::spawn_check(self.ui.hwnd,false);},"go"=>if let Ok(url)=destination(arg){self.go(url)},
+            "ready"=>{self.ui.last.clear();self.publish_memory();updater::spawn_check(self.ui.hwnd,false);},"go"=>if let Ok(url)=destination_with_engine(arg,self.search_engine){self.go(url)},
+            "searchengine"=>{self.search_engine=SearchEngine::from_str(arg);},
             "update-check"=>updater::spawn_check(self.ui.hwnd,arg.trim()=="manual"),
             "update-install"=>updater::spawn_download_and_install(self.ui.hwnd,arg.trim().to_owned()),
             "new"=>self.new_tab(None),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
@@ -955,10 +957,10 @@ impl Browser {
                     }
                 }
             },
-            "restore"=>if let Some(url)=self.closed.pop(){self.new_tab(None);if let Ok(u)=destination(&url){self.go(u)}},
+            "restore"=>if let Some(url)=self.closed.pop(){self.new_tab(None);if let Ok(u)=destination_with_engine(&url,self.search_engine){self.go(u)}},
             _=>if let Some(i)=ix{match op{
             "move"=>if let Some(j)=ids.next().and_then(|id|self.tabs.iter().position(|t|t.id==id)){if let Some(current)=self.tabs.get(self.active).map(|t|t.id){let t=self.tabs.remove(i);let dest=j.min(self.tabs.len());self.tabs.insert(dest,t);self.active=self.tabs.iter().position(|t|t.id==current).unwrap_or(0);}},
-            "select"=>self.select(i,true),"close"=>self.close(i),"duplicate"=>{let url=self.tabs[i].url.clone();self.new_tab(None);if let Ok(u)=destination(&url){self.go(u)}},
+            "select"=>self.select(i,true),"close"=>self.close(i),"duplicate"=>{let url=self.tabs[i].url.clone();self.new_tab(None);if let Ok(u)=destination_with_engine(&url,self.search_engine){self.go(u)}},
             "pin"=>{self.tabs[i].keep=!self.tabs[i].keep;if self.tabs[i].keep{wake(&mut self.tabs[i]);}},
             "exclude"=>if let Some(h)=hostname(&self.tabs[i].url){if !self.excluded.remove(&h){self.excluded.insert(h);for t in &mut self.tabs{if is_excluded(&self.excluded,&t.url){wake(t);}}}},
             "wake"=>wake(&mut self.tabs[i]),"sleep"=>{let t=&mut self.tabs[i];if self.tools.split!=Some(t.id)&&i!=self.active&&!t.keep&&!is_excluded(&self.excluded,&t.url)&&t.navigation.is_none()&&!t.downloads.iter().any(download_in_progress)&&t.sleep==Sleep::Awake&&t.page.as_ref().is_some_and(|p|p.check_media(self.ui.hwnd,t.id)){t.sleep=Sleep::Pending;}},_=>{}}}}}
