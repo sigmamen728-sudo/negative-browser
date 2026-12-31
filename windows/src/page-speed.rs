@@ -140,10 +140,17 @@ pub unsafe fn install_filter(
     let mut token = 0;
     if core.add_WebResourceRequested(&handler, &mut token).is_err() { return }
     for domain in ADS.iter().chain(TRACKERS) {
-        for pattern in [format!("*://{domain}/*"), format!("*://*.{domain}/*"),
-            format!("*://{domain}:*/*"), format!("*://*.{domain}:*/*")] {
+        for pattern in [format!("*://{domain}/*"), format!("*://*.{domain}/*")] {
             let pattern: Vec<_> = pattern.encode_utf16().chain(Some(0)).collect();
-            let _ = core.AddWebResourceRequestedFilter(PCWSTR(pattern.as_ptr()), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+            for ctx in [
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING,
+            ] {
+                let _ = core.AddWebResourceRequestedFilter(PCWSTR(pattern.as_ptr()), ctx);
+            }
         }
     }
 }
