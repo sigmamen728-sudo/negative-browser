@@ -50,7 +50,37 @@ pub fn web_url(url: &Url) -> bool {
         && url.username().is_empty() && url.password().is_none()
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SearchEngine {
+    #[default]
+    Google,
+    Bing,
+    DuckDuckGo,
+}
+
+impl SearchEngine {
+    pub fn from_str(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "bing" => Self::Bing,
+            "duckduckgo" | "ddg" => Self::DuckDuckGo,
+            _ => Self::Google,
+        }
+    }
+
+    pub fn base_url(self) -> &'static str {
+        match self {
+            Self::Google => "https://www.google.com/search",
+            Self::Bing => "https://www.bing.com/search",
+            Self::DuckDuckGo => "https://duckduckgo.com/",
+        }
+    }
+}
+
 pub fn destination(input: &str) -> Result<Url, &'static str> {
+    destination_with_engine(input, SearchEngine::Google)
+}
+
+pub fn destination_with_engine(input: &str, engine: SearchEngine) -> Result<Url, &'static str> {
     let input = input.trim();
     if input.is_empty() || input.chars().any(char::is_control) {
         return Err("Enter a web address or search terms.");
@@ -84,7 +114,7 @@ pub fn destination(input: &str) -> Result<Url, &'static str> {
             return Err("That web address is invalid.");
         }
     }
-    let mut url = Url::parse("https://www.google.com/search").expect("constant URL is valid");
+    let mut url = Url::parse(engine.base_url()).expect("constant URL is valid");
     url.query_pairs_mut().append_pair("q", input);
     Ok(url)
 }
@@ -99,6 +129,14 @@ mod tests {
         assert_eq!(destination("localhost:9000").unwrap().port(), Some(9000));
         assert_eq!(destination("http://127.0.0.1:9000/").unwrap().scheme(), "http");
         assert_eq!(destination("a & b").unwrap().query_pairs().next().unwrap().1, "a & b");
+        assert_eq!(
+            destination_with_engine("rust", SearchEngine::Bing).unwrap().as_str(),
+            "https://www.bing.com/search?q=rust"
+        );
+        assert_eq!(
+            destination_with_engine("rust", SearchEngine::DuckDuckGo).unwrap().as_str(),
+            "https://duckduckgo.com/?q=rust"
+        );
         assert!(destination("https://user@example.org/").is_err());
         assert!(destination("file:///example.org/").is_err());
         assert!(!web_url(&Url::parse("javascript:alert(1)").unwrap()));
