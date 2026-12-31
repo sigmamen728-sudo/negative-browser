@@ -1136,11 +1136,18 @@ impl Browser {
                 if let Some(pos) = self.pending_downloads.iter().position(|(s, ..)| *s == seq) {
                     let (_, tab_id, args, deferral) = self.pending_downloads.remove(pos);
                     if let Some(path) = chosen {
+                        if let Some(parent) = std::path::Path::new(&path).parent() {
+                            let _ = std::fs::create_dir_all(parent);
+                        }
                         let wide_p: Vec<u16> = path.encode_utf16().chain(Some(0)).collect();
-                        let _ = args.SetResultFilePath(windows::core::PCWSTR(wide_p.as_ptr()));
-                        let _ = args.SetHandled(true);
-                        if let Ok(op) = args.DownloadOperation() {
-                            self.register_download(tab_id, op);
+                        let _ = args.SetCancel(false);
+                        if args.SetResultFilePath(windows::core::PCWSTR(wide_p.as_ptr())).is_ok() {
+                            let _ = args.SetHandled(true);
+                            if let Ok(op) = args.DownloadOperation() {
+                                self.register_download(tab_id, op);
+                            }
+                        } else {
+                            let _ = args.SetHandled(false);
                         }
                     } else {
                         let _ = args.SetCancel(true);
