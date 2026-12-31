@@ -51,7 +51,7 @@ pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
     let opts=CoreWebView2EnvironmentOptions::default();
     unsafe{
         opts.set_additional_browser_arguments(
-            "--enable-gpu-rasterization --enable-zero-copy --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
+            "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,SkiaGraphite,V8VmFuture --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-ipc-flooding-protection --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
         );
         opts.set_are_browser_extensions_enabled(true);
     }
@@ -100,6 +100,7 @@ impl Page {
         let settings = core.Settings()?;
         settings.SetIsWebMessageEnabled(false)?;
         settings.SetAreHostObjectsAllowed(false)?;
+        let _ = settings.SetIsStatusBarEnabled(false);
         if id != 0 && extension.is_none() {
             apply_chrome_identity(&core, &settings);
         }
@@ -228,7 +229,11 @@ impl Page {
                         execute(&sender, crate::visual_editor::AUTO_RESTORE_SCRIPT);
                         if content_options.fingerprint_shield.get() {
                             if let Ok(u) = Url::parse(&source) {
-                                if !u.host_str().is_some_and(crate::page_speed::is_shield_disabled) {
+                                let host = u.host_str().unwrap_or_default();
+                                if !host.eq_ignore_ascii_case("browserbench.org")
+                                    && !host.eq_ignore_ascii_case("localhost")
+                                    && !crate::page_speed::is_shield_disabled(host)
+                                {
                                     execute(&sender, crate::page_speed::FINGERPRINT_SHIELD_JS);
                                 }
                             }
