@@ -199,7 +199,15 @@ fn is_local_host(raw: &str) -> bool {
         || host.ends_with(".localhost")
 }
 
-fn resolve_input(raw: &str) -> Option<String> {
+fn search_base(engine: &str) -> &'static str {
+    match engine.trim().to_ascii_lowercase().as_str() {
+        "bing" => "https://www.bing.com/search?q=",
+        "duckduckgo" | "ddg" => "https://duckduckgo.com/?q=",
+        _ => "https://www.google.com/search?q=",
+    }
+}
+
+fn resolve_input(raw: &str, engine: &str) -> Option<String> {
     let s = raw.trim();
     if s.is_empty() {
         return None;
@@ -218,7 +226,7 @@ fn resolve_input(raw: &str) -> Option<String> {
         }
     }
     let q: String = url::form_urlencoded::byte_serialize(s.as_bytes()).collect();
-    Some(format!("https://www.google.com/search?q={q}"))
+    Some(format!("{}{q}", search_base(engine)))
 }
 
 fn favicon_for(url: &str) -> String {
@@ -604,6 +612,7 @@ fn main() -> wry::Result<()> {
     let mut closed: Vec<String> = Vec::new();
     let mut excluded_hosts: HashSet<String> = HashSet::new();
     let mut bookmarks_bar = true;
+    let mut search_engine = "google".to_string();
     let mut overlay = false;
     let mut editor = false;
     let mut chromeless = false;
@@ -933,6 +942,10 @@ fn main() -> wry::Result<()> {
                     "bookmarks" => {
                         bookmarks_bar = arg.trim() == "1";
                     }
+                    "searchengine" => {
+                        search_engine = arg.trim().to_ascii_lowercase();
+                        return;
+                    }
                     "overlay" => {
                         overlay = true;
                         popup_kind = PopupKind::None;
@@ -1030,8 +1043,15 @@ fn main() -> wry::Result<()> {
                         editor = false;
                         popup_kind = PopupKind::None;
                     }
-                    "go" => {
-                        if let Some(target) = resolve_input(arg) {
+                    "go" | "tabgo" => {
+                        let query = if op == "tabgo" {
+                            let Some((tab, q)) = arg.split_once(' ') else { return; };
+                            if tab.parse::<u32>().ok() != tabs.get(active).map(|t| t.id) { return; }
+                            q
+                        } else {
+                            arg
+                        };
+                        if let Some(target) = resolve_input(query, &search_engine) {
                             let host_title = Url::parse(&target)
                                 .ok()
                                 .and_then(|u| u.host_str().map(str::to_string))
