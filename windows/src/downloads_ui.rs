@@ -19,8 +19,13 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::Controls::Dialogs::{
-    CommDlgExtendedError, GetSaveFileNameW, OFN_EXPLORER, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT,
-    OFN_PATHMUSTEXIST, OPENFILENAMEW,
+    CommDlgExtendedError, GetSaveFileNameW, OFN_ENABLEHOOK, OFN_EXPLORER, OFN_NOCHANGEDIR,
+    OFN_OVERWRITEPROMPT, OFN_PATHMUSTEXIST, OPENFILENAMEW,
+};
+#[cfg(target_os = "windows")]
+use windows::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, GetParent, SetForegroundWindow, SetWindowPos, HWND_NOTOPMOST, HWND_TOPMOST,
+    SWP_NOMOVE, SWP_NOSIZE, WM_INITDIALOG,
 };
 
 #[cfg(target_os = "windows")]
@@ -60,6 +65,23 @@ fn default_downloads_dir() -> String {
 
 /// Spawns a dedicated STA dialog thread so the modal Windows Save-As dialog
 /// never blocks WebView2's synchronous callback stack and never deadlocks across threads.
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn save_dialog_hook(
+    hdlg: HWND,
+    msg: u32,
+    _wp: windows::Win32::Foundation::WPARAM,
+    _lp: windows::Win32::Foundation::LPARAM,
+) -> usize {
+    if msg == WM_INITDIALOG {
+        let dialog = GetParent(hdlg).unwrap_or(hdlg);
+        let _ = SetWindowPos(dialog, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        let _ = SetWindowPos(dialog, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        let _ = BringWindowToTop(dialog);
+        let _ = SetForegroundWindow(dialog);
+    }
+    0
+}
+
 #[cfg(target_os = "windows")]
 pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: String) {
     let hwnd_raw = hwnd.0 as isize;
@@ -120,7 +142,12 @@ pub fn spawn_save_dialog(hwnd: HWND, download_seq: u64, default_full_path: Strin
             } else {
                 PCWSTR(ext_w.as_ptr())
             },
-            Flags: OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER,
+            Flags: OFN_OVERWRITEPROMPT
+                | OFN_PATHMUSTEXIST
+                | OFN_NOCHANGEDIR
+                | OFN_EXPLORER
+                | OFN_ENABLEHOOK,
+            lpfnHook: Some(save_dialog_hook),
             ..Default::default()
         };
 
