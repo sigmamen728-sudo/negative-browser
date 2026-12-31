@@ -487,7 +487,10 @@ fn permitted_file(uri: &str, selected: Option<&Url>) -> bool {
 }
 
 fn allowed(uri: &str) -> bool {
-    uri == "about:blank" || Url::parse(uri).is_ok_and(|url| web_url(&url))
+    uri == "about:blank"
+        || uri.starts_with("blob:https://")
+        || uri.starts_with("blob:http://")
+        || Url::parse(uri).is_ok_and(|url| web_url(&url))
 }
 
 fn strip_edge_from_ua(ua: &str) -> (String, String) {
