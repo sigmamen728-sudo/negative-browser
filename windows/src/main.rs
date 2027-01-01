@@ -108,8 +108,9 @@ enum Event {
     Popup(u32, Popup),
     PopupClose(u32),
     Download(u32, ICoreWebView2DownloadOperation),
-    DownloadPrompt(u32, String, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral),
+    DownloadPrompt(u32, String, i64, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2DownloadStartingEventArgs, webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Deferral),
     DownloadChosen(u64, Option<String>),
+    DownloadFolderPicked(String),
     DownloadUpdated(u64),
     StoreClick(u32, String, bool),
     Suspended(u32, bool),
@@ -829,6 +830,23 @@ impl Browser {
             match op{
             "ready"=>{self.ui.last.clear();self.publish_memory();updater::spawn_check(self.ui.hwnd,false);},"go"=>if let Ok(url)=destination_with_engine(arg,self.search_engine){self.go(url)},
             "searchengine"=>{self.search_engine=SearchEngine::from_str(arg);},
+            "dl-confirm"=>{
+                if let Some((seq_s, path)) = arg.split_once(' ') {
+                    if let Ok(seq) = seq_s.parse::<u64>() {
+                        self.overlay = false;
+                        post(self.ui.hwnd, Event::DownloadChosen(seq, Some(path.trim().to_owned())));
+                    }
+                }
+            },
+            "dl-cancel"=>{
+                if let Ok(seq) = arg.trim().parse::<u64>() {
+                    self.overlay = false;
+                    post(self.ui.hwnd, Event::DownloadChosen(seq, None));
+                }
+            },
+            "dl-pick-folder"=>{
+                downloads_ui::spawn_folder_picker(self.ui.hwnd);
+            },
             "update-check"=>updater::spawn_check(self.ui.hwnd,arg.trim()=="manual"),
             "update-install"=>updater::spawn_download_and_install(self.ui.hwnd,arg.trim().to_owned()),
             "new"=>self.new_tab(None),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
@@ -1126,11 +1144,16 @@ impl Browser {
             Event::Download(id, operation) => {
                 self.register_download(id, operation);
             }
-            Event::DownloadPrompt(id, default_path, args, deferral) => {
+            Event::DownloadPrompt(id, default_path, total_bytes, args, deferral) => {
                 self.next_dl_seq += 1;
                 let seq = self.next_dl_seq;
                 self.pending_downloads.push((seq, id, args, deferral));
-                downloads_ui::spawn_save_dialog(self.ui.hwnd, seq, default_path);
+                self.overlay = true;
+                let payload = downloads_ui::prompt_payload_json(seq, &default_path, total_bytes);
+                self.ui.send(&format!("dl-prompt:{payload}"));
+            }
+            Event::DownloadFolderPicked(dir) => {
+                self.ui.send(&format!("dl-folder:{dir}"));
             }
             Event::DownloadChosen(seq, chosen) => {
                 if let Some(pos) = self.pending_downloads.iter().position(|(s, ..)| *s == seq) {
@@ -1540,6 +1563,10 @@ pub(crate) unsafe fn apply_window_backdrop(hwnd: HWND, mode: u8, dark: bool) {
     let _ = DwmSetWindowAttribute(hwnd, 38, &backdrop, 4);
 }
 unsafe fn run() -> Result<()> {
+    {
+        use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS};
+        let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+    }
     compat::enable_dpi_awareness();
     let default_profile=default_profile();
     let (launch_profile, initial)=startup_options(&default_profile);
