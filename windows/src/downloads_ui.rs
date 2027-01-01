@@ -52,6 +52,84 @@ fn sanitize_filename(name: &str) -> String {
 }
 
 #[cfg(target_os = "windows")]
+fn user_folder(sub: &str) -> String {
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let p = PathBuf::from(profile).join(sub);
+        let _ = std::fs::create_dir_all(&p);
+        if p.is_dir() {
+            return p.to_string_lossy().into_owned();
+        }
+    }
+    String::new()
+}
+
+/// Builds JSON payload for the custom built-in Liquid Glass Save-As modal.
+#[cfg(target_os = "windows")]
+pub fn prompt_payload_json(seq: u64, default_full_path: &str, total_bytes: i64) -> String {
+    let p = PathBuf::from(default_full_path);
+    let raw_name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "indirilen-dosya".to_owned());
+    let file_name = sanitize_filename(&raw_name);
+    let downloads = user_folder("Downloads");
+    let desktop = user_folder("Desktop");
+    let documents = user_folder("Documents");
+    let default_dir = p
+        .parent()
+        .filter(|d| d.is_dir())
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_else(|| downloads.clone());
+    format!(
+        "{{\"seq\":{},\"name\":{},\"total\":{},\"dir\":{},\"downloads\":{},\"desktop\":{},\"documents\":{}}}",
+        seq,
+        json_escape(&file_name),
+        total_bytes.max(0),
+        json_escape(&default_dir),
+        json_escape(&downloads),
+        json_escape(&desktop),
+        json_escape(&documents),
+    )
+}
+
+/// Opens the modern Windows folder picker (`IFileOpenDialog` with `FOS_PICKFOLDERS`)
+/// on a worker STA thread so the user can pick any custom folder from the Save-As modal.
+#[cfg(target_os = "windows")]
+pub fn spawn_folder_picker(hwnd: HWND) {
+    let hwnd_raw = hwnd.0 as isize;
+    std::thread::spawn(move || unsafe {
+        use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+        use windows::Win32::UI::Shell::{
+            FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST,
+            FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+        };
+        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let picked = (|| -> windows::core::Result<String> {
+            let dialog: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let opts = dialog.GetOptions()?;
+            dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST)?;
+            dialog.Show(None)?;
+            let item = dialog.GetResult()?;
+            let raw = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+            Ok(webview2_com::take_pwstr(raw))
+        })()
+        .ok();
+        if com.is_ok() {
+            CoUninitialize();
+        }
+        if let Some(dir) = picked {
+            if !dir.trim().is_empty() {
+                crate::post(
+                    HWND(hwnd_raw as *mut _),
+                    crate::Event::DownloadFolderPicked(dir),
+                );
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "windows")]
 fn default_downloads_dir() -> String {
     if let Ok(profile) = std::env::var("USERPROFILE") {
         let dl = PathBuf::from(profile).join("Downloads");
@@ -249,6 +327,27 @@ pub fn shell_bootstrap() -> &'static str {
 #downloadsButton.dl-active .dl-pill-txt,#downloadsButton.dl-done .dl-pill-txt{display:inline}
 @keyframes dlSpin{to{transform:rotate(270deg)}}
 @keyframes dlDonePop{0%{transform:scale(.9)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+#negSaveBackdrop{position:fixed;inset:0;z-index:9990;display:grid;place-items:center;background:rgba(8,7,12,.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:enter .16s ease}
+#negSaveBackdrop[hidden]{display:none!important}
+.neg-save-card{width:min(92vw,450px);padding:20px 22px 18px;border-radius:18px;background:color-mix(in srgb,var(--toolbar,#211e27) 88%,var(--entry,#18161e));border:1px solid color-mix(in srgb,var(--accent,#ff6073) 34%,var(--border,#464050));box-shadow:0 24px 64px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);color:var(--ink,#f3eef5);display:flex;flex-direction:column;gap:14px}
+.neg-save-head{display:flex;align-items:center;gap:12px}
+.neg-save-ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent,#ff6073) 18%,var(--entry));color:var(--accent,#ff6073);flex:none}
+.neg-save-ico svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.neg-save-head h3{margin:0;font-size:15.5px;font-weight:700}
+.neg-save-head small{display:block;color:var(--muted,#b6adc0);font-size:12px;margin-top:2px}
+.neg-save-field{display:flex;flex-direction:column;gap:6px}
+.neg-save-field label{font-size:11.5px;font-weight:600;color:var(--muted,#b6adc0);letter-spacing:.02em}
+.neg-save-field input{width:100%;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--border,#464050);background:var(--entry,#18161e);color:var(--ink,#f3eef5);font-size:13px;outline:none}
+.neg-save-field input:focus{border-color:var(--accent,#ff6073);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#ff6073) 20%,transparent)}
+.neg-save-dirs{display:flex;flex-wrap:wrap;gap:6px}
+.neg-save-dir{height:30px;padding:0 11px;border-radius:9px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--border) 70%,transparent);color:var(--ink);cursor:pointer;transition:background .14s,border-color .14s}
+.neg-save-dir:hover{background:color-mix(in srgb,var(--accent) 16%,var(--entry))}
+.neg-save-dir.active{background:color-mix(in srgb,var(--accent) 22%,var(--entry));border-color:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--ink)}
+.neg-save-path{font-size:11.5px;color:var(--muted);background:color-mix(in srgb,var(--entry) 70%,transparent);border:1px solid color-mix(in srgb,var(--border) 50%,transparent);border-radius:8px;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.neg-save-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+.neg-save-btn{height:34px;padding:0 16px;border-radius:10px;font-size:13px;font-weight:650;cursor:pointer;border:1px solid var(--border);background:var(--entry);color:var(--ink)}
+.neg-save-btn.primary{background:var(--accent,#ff6073);border-color:transparent;color:#141016}
+.neg-save-btn.primary:hover{filter:brightness(1.08)}
 </style>
 <script>
 (()=>{
@@ -356,8 +455,118 @@ window.NegativeDownloads={
    dlBtn.classList.remove('dl-done');
    if(pillTxt)pillTxt.textContent='';
   }
+ },
+ _prompt:null,
+ _el:null,
+ _fmt(v){
+  let n=Math.max(0,Number(v)||0);
+  if(!n)return '';
+  const u=['B','KB','MB','GB','TB','PB'];
+  let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++;}
+  return (i===0?Math.round(n):n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2))+' '+u[i];
+ },
+ _ensureModal(){
+  if(this._el)return this._el;
+  const wrap=document.createElement('div');
+  wrap.id='negSaveBackdrop';
+  wrap.hidden=true;
+  wrap.innerHTML='<div class="neg-save-card" role="dialog" aria-modal="true"><div class="neg-save-head"><div class="neg-save-ico"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg></div><div><h3 id="negSaveTitle">Dosyayı Kaydet</h3><small id="negSaveSub"></small></div></div><div class="neg-save-field"><label id="negSaveNameLbl">Dosya adı</label><input id="negSaveName" type="text" autocomplete="off"></div><div class="neg-save-field"><label id="negSaveDirLbl">Konum</label><div class="neg-save-dirs" id="negSaveDirs"></div><div class="neg-save-path" id="negSavePreview"></div></div><div class="neg-save-actions"><button type="button" class="neg-save-btn" id="negSaveCancel">İptal</button><button type="button" class="neg-save-btn primary" id="negSaveOk">İndir</button></div></div>';
+  document.body.appendChild(wrap);
+  const nameIn=wrap.querySelector('#negSaveName');
+  const prevEl=wrap.querySelector('#negSavePreview');
+  const okBtn=wrap.querySelector('#negSaveOk');
+  const cancelBtn=wrap.querySelector('#negSaveCancel');
+  const updatePreview=()=>{
+   if(!this._prompt)return;
+   const sep=(this._prompt.dir||'').includes('\\')?'\\':'/';
+   const base=(this._prompt.dir||'').replace(/[\\/]+$/,'');
+   const fn=(nameIn.value||this._prompt.name||'dosya').trim().replace(/[<>:"/\\|?*]/g,'_');
+   prevEl.textContent=base?(base+sep+fn):fn;
+   prevEl.title=prevEl.textContent;
+  };
+  this._updatePreview=updatePreview;
+  nameIn.oninput=updatePreview;
+  const confirm=()=>{
+   if(!this._prompt)return;
+   updatePreview();
+   const seq=this._prompt.seq;
+   const full=prevEl.textContent;
+   this._prompt=null;
+   wrap.hidden=true;
+   window.chrome?.webview?.postMessage('dl-confirm '+seq+' '+full);
+  };
+  const cancel=()=>{
+   if(!this._prompt)return;
+   const seq=this._prompt.seq;
+   this._prompt=null;
+   wrap.hidden=true;
+   window.chrome?.webview?.postMessage('dl-cancel '+seq);
+  };
+  okBtn.onclick=confirm;
+  cancelBtn.onclick=cancel;
+  wrap.addEventListener('pointerdown',e=>{if(e.target===wrap)cancel();});
+  nameIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirm();}else if(e.key==='Escape'){e.preventDefault();cancel();}});
+  this._el=wrap;
+  return wrap;
+ },
+ openPrompt(raw){
+  try{
+   const d=JSON.parse(raw);
+   const isEn=(document.documentElement.lang||'tr').startsWith('en');
+   const wrap=this._ensureModal();
+   this._prompt={...d};
+   wrap.querySelector('#negSaveTitle').textContent=isEn?'Save File':'Dosyayı Kaydet';
+   wrap.querySelector('#negSaveSub').textContent=d.total>0?(isEn?'Size: ':'Boyut: ')+this._fmt(d.total):(isEn?'Choose destination folder':'Kaydedilecek konumu seçin');
+   wrap.querySelector('#negSaveNameLbl').textContent=isEn?'File name':'Dosya adı';
+   wrap.querySelector('#negSaveDirLbl').textContent=isEn?'Save location':'Kayıt konumu';
+   wrap.querySelector('#negSaveCancel').textContent=isEn?'Cancel':'İptal';
+   wrap.querySelector('#negSaveOk').textContent=isEn?'Download':'İndir';
+   const nameIn=wrap.querySelector('#negSaveName');
+   nameIn.value=d.name||'';
+   const dirsBox=wrap.querySelector('#negSaveDirs');
+   dirsBox.replaceChildren();
+   const presets=[
+    [d.downloads,isEn?'Downloads':'İndirilenler'],
+    [d.desktop,isEn?'Desktop':'Masaüstü'],
+    [d.documents,isEn?'Documents':'Belgeler']
+   ].filter(x=>x[0]);
+   const renderActive=()=>{
+    for(const b of dirsBox.querySelectorAll('.neg-save-dir[data-dir]')){
+     b.classList.toggle('active',b.dataset.dir===this._prompt?.dir);
+    }
+    this._updatePreview();
+   };
+   for(const [path,label] of presets){
+    const b=document.createElement('button');
+    b.type='button';b.className='neg-save-dir';b.dataset.dir=path;b.textContent=label;
+    b.onclick=()=>{if(this._prompt){this._prompt.dir=path;renderActive();}};
+    dirsBox.appendChild(b);
+   }
+   const pick=document.createElement('button');
+   pick.type='button';pick.className='neg-save-dir';pick.textContent=isEn?'Choose folder…':'Klasör seç…';
+   pick.onclick=()=>window.chrome?.webview?.postMessage('dl-pick-folder');
+   dirsBox.appendChild(pick);
+   renderActive();
+   wrap.hidden=false;
+   setTimeout(()=>{nameIn.focus();const dot=nameIn.value.lastIndexOf('.');if(dot>0)nameIn.setSelectionRange(0,dot);else nameIn.select();},30);
+  }catch{}
+ },
+ setFolder(dir){
+  if(!this._prompt||!dir)return;
+  this._prompt.dir=dir;
+  if(this._el){
+   for(const b of this._el.querySelectorAll('.neg-save-dir[data-dir]')){
+    b.classList.toggle('active',b.dataset.dir===dir);
+   }
+  }
+  this._updatePreview&&this._updatePreview();
  }
 };
+window.chrome?.webview?.addEventListener('message',({data})=>{
+ if(typeof data!=='string')return;
+ if(data.startsWith('dl-prompt:'))window.NegativeDownloads.openPrompt(data.slice(10));
+ else if(data.startsWith('dl-folder:'))window.NegativeDownloads.setFolder(data.slice(10));
+});
 })();
 </script>"#
 }
