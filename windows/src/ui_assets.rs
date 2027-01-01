@@ -85,7 +85,7 @@ pub const ULTIMATE_HTML: &str = r####"<style>
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,appearanceMode:'auto',searchEngine:'google',launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,appearanceMode:'auto',searchEngine:'google',winControlsSide:'left',launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -432,7 +432,8 @@ function browserSettings() {
     toggle(tr('Kısa açılış animasyonu','Short startup animation'),'launchIntro');
     toggle(tr('Gezinme geçmişi ve aramaları kaydet','Save browsing and search history'),'saveHistory');
     toggle(tr('Son oturumun sekmelerini kaydet','Save last session tabs'),'keepSession');
-    choice(tr('Arama motoru','Search engine'),'searchEngine',[['google','Google (Chrome)'],['bing','Bing'],['duckduckgo','DuckDuckGo']]);
+    choice(tr('Arama motoru','Search engine'),'searchEngine',[['google','Google (Chrome)'],['bing','Bing'],['duckduckgo','DuckDuckGo'],['brave','Brave Search'],['yandex','Yandex'],['startpage','Startpage'],['yahoo','Yahoo']]);
+    choice(tr('Pencere düğmeleri konumu','Window buttons position'),'winControlsSide',[['left',tr('Sol (macOS)','Left (macOS)')],['right',tr('Sağ (Windows)','Right (Windows)')]]);
     choice(tr('Görünüm','Appearance'),'appearanceMode',[['auto',tr('Otomatik (Sistem)','Auto (System)')],['dark',tr('Koyu','Dark')],['light',tr('Açık','Light')]],value=>{cfg.light=value==='light'?true:value==='dark'?false:systemPrefersLight();return value;});
     choice(tr('Arayüz stili','Interface style'),'uiStyle',UI_STYLES.map(([value,a,b])=>[value,tr(a,b)]));
     const glassWrap=el('div','','line theme-section');
@@ -630,6 +631,7 @@ function applySettings() { syncBraveState();
     applyTheme();
     document.body.classList.toggle('no-bookmarks',!cfg.bookmarksBar);
     document.body.classList.toggle('silent',!cfg.motion);
+    document.body.classList.toggle('wc-right',cfg.winControlsSide==='right');
     $('#bookmarks').hidden=!cfg.bookmarksBar;
     $('#ramButton').hidden=!cfg.memoryBadge;
     for(const [id,key] of [['homeButton','showHomeButton'],['downloadsButton','showDownloadsButton'],['extensionsButton','showExtensionsButton'],['statisticsButton','showStatisticsButton']]){
@@ -1629,7 +1631,11 @@ if(!data.startsWith('result:'))return;let [,type,id,raw]=data.match(/^result:([^
  const ENGINES=[
   {id:'google',name:'Google',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.89-1.74 2.98-4.3 2.98-7.35z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.24-2.5c-.9.6-2.04.95-3.38.95-2.6 0-4.8-1.76-5.58-4.12H3.07v2.58A9.99 9.99 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.42 13.91a6.02 6.02 0 0 1 0-3.82V7.51H3.07a9.99 9.99 0 0 0 0 8.98l3.35-2.58z"/><path fill="#EA4335" d="M12 5.97c1.47 0 2.78.5 3.82 1.5l2.86-2.86C16.95 2.99 14.7 2 12 2A9.99 9.99 0 0 0 3.07 7.51l3.35 2.58C7.2 7.73 9.4 5.97 12 5.97z"/></svg>'},
   {id:'bing',name:'Bing',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#00A4EF" d="M6.2 3l3.6 1.27v11.15l5.08-2.93-2.36-1.11-1.48-3.69 7.56 2.66v3.98L9.8 19.5 6.2 17.5V3z"/><path fill="#36C2FF" d="M9.8 15.42l5.08-2.93-2.36-1.11 6.08 3v-.05L9.8 19.5v-4.08z"/></svg>'},
-  {id:'duckduckgo',name:'DuckDuckGo',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#DE5833"/><path fill="#fff" d="M14.9 15.9c-1.8.6-4.4.4-5.2-1.5-.8-1.9-.3-5.2.8-6.6 1.1-1.3 2.9-1.4 4.1-.3.8.7 1.1 1.7 1.3 2.5 1.1.2 2.4.5 2.6 1.1.2.6-.7 1.1-1.9 1.3-.3 0-.7 0-1-.1-.2.9.2 1.8.9 2.3-.4.7-.9 1.1-1.6 1.3z"/><circle cx="12.8" cy="9.7" r=".85" fill="#1e2430"/><path fill="#FED304" d="M10.4 16.5l1.6-.7 1.5.7-1.5 1.1z"/></svg>'}
+  {id:'duckduckgo',name:'DuckDuckGo',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#DE5833"/><path fill="#fff" d="M14.9 15.9c-1.8.6-4.4.4-5.2-1.5-.8-1.9-.3-5.2.8-6.6 1.1-1.3 2.9-1.4 4.1-.3.8.7 1.1 1.7 1.3 2.5 1.1.2 2.4.5 2.6 1.1.2.6-.7 1.1-1.9 1.3-.3 0-.7 0-1-.1-.2.9.2 1.8.9 2.3-.4.7-.9 1.1-1.6 1.3z"/><circle cx="12.8" cy="9.7" r=".85" fill="#1e2430"/><path fill="#FED304" d="M10.4 16.5l1.6-.7 1.5.7-1.5 1.1z"/></svg>'},
+  {id:'brave',name:'Brave',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#FB542B" d="M12 2l6.8 2.6 1.6 3.2-1.3 7.6L12 22l-7.1-6.6-1.3-7.6 1.6-3.2L12 2z"/><path fill="#fff" d="M12 6.2l3.8 2.4-.9 4.8L12 16.6l-2.9-3.2-.9-4.8L12 6.2z"/></svg>'},
+  {id:'yandex',name:'Yandex',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#FC3F1D"/><path fill="#fff" d="M13.6 18h-2.1v-4.6L8.2 6h2.3l2.1 5.1L14.7 6h2.2l-3.3 7.4V18z"/></svg>'},
+  {id:'startpage',name:'Startpage',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#6573FF"/><circle cx="10.8" cy="10.8" r="4.2" fill="none" stroke="#fff" stroke-width="2.2"/><path stroke="#fff" stroke-width="2.2" stroke-linecap="round" d="M14.1 14.1L17.5 17.5"/></svg>'},
+  {id:'yahoo',name:'Yahoo',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#6001D2"/><path fill="#fff" d="M7.5 7.5h2.4l2.1 4.2 2.1-4.2h2.4l-3.3 6.2V17h-2.4v-3.3L7.5 7.5z"/></svg>'}
  ];
  const pairs=[
   {btn:$('#addrEngineBtn'),picker:$('#addrEnginePicker'),input:address},
@@ -2064,7 +2070,8 @@ nav form.addr:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color
 .eng-switch.eng-home svg{width:17px;height:17px}
 .eng-caret{font-style:normal;font-size:9px;line-height:1;opacity:.68;color:var(--ink);transition:transform .16s}
 .eng-switch.open .eng-caret{transform:rotate(180deg);opacity:1}
-.eng-picker{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar) 92%,var(--entry));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));box-shadow:0 4px 14px rgba(0,0,0,.22);flex:none;animation:enter .14s ease}
+.eng-picker{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar) 92%,var(--entry));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));box-shadow:0 4px 14px rgba(0,0,0,.22);flex:0 1 auto;max-width:70%;overflow-x:auto;scrollbar-width:none;animation:enter .14s ease}
+body.wc-right #winControls{order:99;margin-left:auto;flex-direction:row-reverse}
 .eng-picker[hidden]{display:none!important}
 .eng-opt{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;cursor:pointer;font-size:11.5px;color:var(--muted);user-select:none;white-space:nowrap;transition:background .14s,color .14s}
 .eng-picker-home .eng-opt{height:28px;padding:0 9px;font-size:12.5px;border-radius:8px}
