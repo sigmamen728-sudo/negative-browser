@@ -51,7 +51,7 @@ pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
     let opts=CoreWebView2EnvironmentOptions::default();
     unsafe{
         opts.set_additional_browser_arguments(
-            "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,SkiaGraphite,V8VmFuture --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-ipc-flooding-protection --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
+            "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,SkiaGraphite,V8VmFuture,UseChromeOSDirectVideoDecoder --disable-features=CalculateNativeWinOcclusion,Translate,OptimizationHints,MediaRouter --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-ipc-flooding-protection --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
         );
         opts.set_are_browser_extensions_enabled(true);
     }
@@ -325,8 +325,32 @@ impl Page {
                     let mut raw_path = PWSTR::null();
                     let _ = args.ResultFilePath(&mut raw_path);
                     let default_path = take_pwstr(raw_path);
+                    let mut dl_uri = String::new();
+                    let mut total_bytes: i64 = 0;
+                    if let Ok(op) = args.DownloadOperation() {
+                        let mut raw_uri = PWSTR::null();
+                        if op.Uri(&mut raw_uri).is_ok() {
+                            dl_uri = take_pwstr(raw_uri);
+                        }
+                        let _ = op.TotalBytesToReceive(&mut total_bytes);
+                    }
+                    let uri_low = dl_uri.to_ascii_lowercase();
+                    let is_crx = default_path.to_ascii_lowercase().ends_with(".crx")
+                        || uri_low.contains("clients2.google.com/service/update2/crx")
+                        || uri_low.contains("clients2.googleusercontent.com/crx")
+                        || uri_low.split('?').next().unwrap_or("").ends_with(".crx");
+                    if is_crx {
+                        let _ = args.SetCancel(true);
+                        let _ = args.SetHandled(true);
+                        if let Some(ext_id) = extract_crx_id(&dl_uri) {
+                            post(hwnd, Event::Command(format!("storefetch {ext_id}")));
+                        } else if !dl_uri.is_empty() {
+                            post(hwnd, Event::Command(format!("crx-url {dl_uri}")));
+                        }
+                        return Ok(());
+                    }
                     match args.GetDeferral() {
-                        Ok(deferral) => post(hwnd, Event::DownloadPrompt(id, default_path, args.clone(), deferral)),
+                        Ok(deferral) => post(hwnd, Event::DownloadPrompt(id, default_path, total_bytes, args.clone(), deferral)),
                         Err(_) => post(hwnd, Event::Download(id, args.DownloadOperation()?)),
                     }
                 }
@@ -484,6 +508,19 @@ fn permitted_file(uri: &str, selected: Option<&Url>) -> bool {
         candidate.set_fragment(None);
         candidate.scheme()=="file"&&candidate==*selected
     })
+}
+
+fn extract_crx_id(uri: &str) -> Option<String> {
+    for needle in ["id%3d", "id%3D", "id="] {
+        if let Some(pos) = uri.find(needle) {
+            let rest = &uri[pos + needle.len()..];
+            let cand: String = rest.chars().take(32).collect();
+            if cand.len() == 32 && cand.bytes().all(|b| (b'a'..=b'p').contains(&b)) {
+                return Some(cand);
+            }
+        }
+    }
+    None
 }
 
 fn allowed(uri: &str) -> bool {
