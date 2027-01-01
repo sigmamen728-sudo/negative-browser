@@ -203,8 +203,27 @@ fn search_base(engine: &str) -> &'static str {
     match engine.trim().to_ascii_lowercase().as_str() {
         "bing" => "https://www.bing.com/search?q=",
         "duckduckgo" | "ddg" => "https://duckduckgo.com/?q=",
+        "brave" => "https://search.brave.com/search?q=",
+        "yandex" => "https://yandex.com/search/?text=",
+        "startpage" => "https://www.startpage.com/do/search?q=",
+        "yahoo" => "https://search.yahoo.com/search?p=",
         _ => "https://www.google.com/search?q=",
     }
+}
+
+fn prefs_path() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    #[cfg(target_os = "macos")]
+    let dir = home.join("Library").join("Application Support").join("NEGATIVE");
+    #[cfg(not(target_os = "macos"))]
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"))
+        .join("NEGATIVE");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join("negative.settings")
 }
 
 fn resolve_input(raw: &str, engine: &str) -> Option<String> {
@@ -372,9 +391,16 @@ fn assemble_shell_html(initial_light: bool) -> Vec<u8> {
         if cfg!(target_os = "macos") { "macos" } else { "linux" }
     );
 
+    let shim_tag = format!("<script>{WEBVIEW_SHIM_JS}</script>");
+    let shell_with_shim = ui_assets::SHELL_HTML.replacen(
+        "<meta charset=utf-8>",
+        &format!("<meta charset=utf-8>{shim_tag}"),
+        1,
+    );
+
     let html = format!(
         "{}{}{}{}{}{}{}{}{}{}{}",
-        ui_assets::SHELL_HTML,
+        shell_with_shim,
         init_flag,
         platform_css,
         ui_assets::BRAND_HTML,
@@ -395,6 +421,22 @@ fn assemble_shell_html(initial_light: bool) -> Vec<u8> {
 const WEBVIEW_SHIM_JS: &str = r#"(() => {
   if (window.__negShimInstalled) return;
   window.__negShimInstalled = true;
+  // Safe localStorage polyfill for WebKit custom protocols (prevents SecurityError crash on macOS/Linux)
+  try {
+    window.localStorage.setItem('__neg_ls_test', '1');
+    window.localStorage.removeItem('__neg_ls_test');
+  } catch (_) {
+    const mem = new Map();
+    const fakeStorage = {
+      get length() { return mem.size; },
+      key(i) { return Array.from(mem.keys())[i] ?? null; },
+      getItem(k) { return mem.has(String(k)) ? mem.get(String(k)) : null; },
+      setItem(k, v) { mem.set(String(k), String(v)); },
+      removeItem(k) { mem.delete(String(k)); },
+      clear() { mem.clear(); }
+    };
+    try { Object.defineProperty(window, 'localStorage', { value: fakeStorage, configurable: true }); } catch (_) {}
+  }
   const listeners = [];
   window.chrome = window.chrome || {};
   window.chrome.webview = {
@@ -537,7 +579,12 @@ fn main() -> wry::Result<()> {
     let initial_light = matches!(window.theme(), Theme::Light);
 
     let shell_bytes = Arc::new(assemble_shell_html(initial_light));
-    let popup_bytes = Arc::new(ui_assets::EXTENSION_POPUP_HTML.as_bytes().to_vec());
+    let popup_html = ui_assets::EXTENSION_POPUP_HTML.replacen(
+        "<meta charset=\"utf-8\">",
+        &format!("<meta charset=\"utf-8\"><script>{WEBVIEW_SHIM_JS}</script>"),
+        1,
+    );
+    let popup_bytes = Arc::new(popup_html.into_bytes());
 
     let sz = window.inner_size().to_logical::<f64>(window.scale_factor());
 
@@ -569,6 +616,7 @@ fn main() -> wry::Result<()> {
             let _ = p_shell.send_event(UserEvent::ShellIpc(req.body().to_string()));
         });
     let shell = build_child(shell_builder, &window, &surface, false)?;
+    let _ = shell.focus();
 
     let p_popup = proxy.clone();
     let pb2 = popup_bytes.clone();
@@ -893,9 +941,45 @@ fn main() -> wry::Result<()> {
                 match op {
                     "ready" => {
                         last_state.clear();
+                        let _ = shell.focus();
                         send_js_msg(&shell, "memory:0");
                         publish_downloads(&shell, &downloads);
                         spawn_update_check(proxy.clone(), false);
+                    }
+                    "init" => {
+                        let saved = std::fs::read_to_string(prefs_path()).unwrap_or_default();
+                        send_js_msg(&shell, &format!("prefs:{saved}"));
+                    }
+                    "prefs" => {
+                        if arg.len() < 2_000_000 {
+                            let _ = std::fs::write(prefs_path(), arg);
+                        }
+                        return;
+                    }
+                    "open" => {
+                        if let Some(target) = resolve_input(arg, &search_engine) {
+                            let id = next_id;
+                            next_id += 1;
+                            let pb = page_bounds(&window, bookmarks_bar, chromeless, editor, focus_mode);
+                            let v = create_tab_webview(&window, &surface, &target, id, pb, proxy.clone(), dl_counter.clone()).ok();
+                            tabs.push(Tab {
+                                id,
+                                title: target.clone(),
+                                url: target.clone(),
+                                favicon: favicon_for(&target),
+                                pinned: false,
+                                excluded: false,
+                                loading: true,
+                                load_started: Some(Instant::now()),
+                                load_ms: None,
+                                stats_epoch: 1,
+                                is_settings: false,
+                                view: v,
+                            });
+                            active = tabs.len() - 1;
+                            overlay = false;
+                            popup_kind = PopupKind::None;
+                        }
                     }
                     "win-close" => {
                         *control_flow = ControlFlow::Exit;
@@ -1051,7 +1135,17 @@ fn main() -> wry::Result<()> {
                         } else {
                             arg
                         };
-                        if let Some(target) = resolve_input(query, &search_engine) {
+                        let q_trim = query.trim();
+                        if q_trim.eq_ignore_ascii_case("negative://settings") || q_trim.eq_ignore_ascii_case("negative://ayarlar") {
+                            if let Some(t) = tabs.get_mut(active) {
+                                t.view = None;
+                                t.url = "negative://settings".to_string();
+                                t.title = "Ayarlar".to_string();
+                                t.is_settings = true;
+                            }
+                            overlay = false;
+                            popup_kind = PopupKind::None;
+                        } else if let Some(target) = resolve_input(query, &search_engine) {
                             let host_title = Url::parse(&target)
                                 .ok()
                                 .and_then(|u| u.host_str().map(str::to_string))
