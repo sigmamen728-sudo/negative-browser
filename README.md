@@ -53,7 +53,7 @@ Honest notes:
 
 | Platform / CPU | File | Status | Size | SHA-256 |
 | --- | --- | --- | --- | --- |
-| **Windows 10/11 (x64 64-bit Installer)** | [NEGATIVE-v1.4.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-Setup.exe) | Stable | 2.98 MB | `a3cbd95e2236fc25025abdbbf22bcc1f514e3250782e2ba82af65c057f495a0d` |
+| **Windows 10/11 (x64 64-bit Installer)** | [NEGATIVE-v1.4.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-Setup.exe) | Stable | 2.98 MB | `efbc23d7d236997d023c26dd478a2b3b24c6a72605e4f6dbf46e6478b5c9c172` |
 | **Windows 10/11 (x64 64-bit Portable)** | [NEGATIVE-v1.4.0-windows-x64-portable.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-x64-portable.exe) | Stable | 1.80 MB | `4d840dc0b7170c93ebf7f7df6dc45e7416f4af391eaffc43a3ecdd34b249745f` |
 | **Windows 10/11/7 (x86 32-bit Portable)** | [NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe) | Beta (Win7) | 1.66 MB | `2f9e336ed3ea247b24262ee9d9383043876b628b5e6b9db6dcd8e15dbe6632b8` |
 | **Windows 10/11 (ARM64 64-bit Portable)** | [NEGATIVE-v1.4.0-windows-arm64.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-arm64.exe) | Stable | 1.71 MB | `63cd01ad2d83cf9a452ad82f2387e138c945324718ad7c7ed90f66933b8d3bdc` |
