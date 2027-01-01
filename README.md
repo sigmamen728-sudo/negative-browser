@@ -53,16 +53,16 @@ Honest notes:
 
 | Platform / CPU | File | Status | Size | SHA-256 |
 | --- | --- | --- | --- | --- |
-| **Windows 10/11 (x64 64-bit Installer)** | [NEGATIVE-v1.4.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-Setup.exe) | Stable | 2.98 MB | `efbc23d7d236997d023c26dd478a2b3b24c6a72605e4f6dbf46e6478b5c9c172` |
-| **Windows 10/11 (x64 64-bit Portable)** | [NEGATIVE-v1.4.0-windows-x64-portable.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-x64-portable.exe) | Stable | 1.80 MB | `4d840dc0b7170c93ebf7f7df6dc45e7416f4af391eaffc43a3ecdd34b249745f` |
-| **Windows 10/11/7 (x86 32-bit Portable)** | [NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe) | Beta (Win7) | 1.66 MB | `2f9e336ed3ea247b24262ee9d9383043876b628b5e6b9db6dcd8e15dbe6632b8` |
-| **Windows 10/11 (ARM64 64-bit Portable)** | [NEGATIVE-v1.4.0-windows-arm64.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-windows-arm64.exe) | Stable | 1.71 MB | `63cd01ad2d83cf9a452ad82f2387e138c945324718ad7c7ed90f66933b8d3bdc` |
-| **macOS Universal (Apple Silicon + Intel)** | [NEGATIVE-v1.4.0-macOS-universal.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-universal.dmg) | Recommended | 3.13 MB | `34f3249464a625f38065c2b0cbf18e6823388cb47426f09ed8882eeafdc79a73` |
-| **macOS Apple Silicon (M1/M2/M3/M4)** | [NEGATIVE-v1.4.0-macOS-aarch64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-aarch64.dmg) | Stable | 2.47 MB | `2c60ad476113b26e4e17d8de44bd908cf0b78e717bdf9e2fd668afd4c0209372` |
-| **macOS Intel (x86_64 64-bit)** | [NEGATIVE-v1.4.0-macOS-x86_64.dmg](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-macOS-x86_64.dmg) | Stable | 2.51 MB | `b9e32e3d4df905c51eb133946a1e59128cecebc12046bf9ce800f55a92cd1fe3` |
-| **Linux (x86_64 64-bit)** | [NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz) | Beta (Auto-Deps) | 825 KB | `6a87162ec3e33ca2f9e48408a3cff8fc8b32acfe2fd0f77654a42f084d631f2e` |
-| **Linux (ARM64 64-bit)** | [NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz) | Beta (Auto-Deps) | 789 KB | `aa269f27d753e520834c4ea4f93fdd7d753d7f3220b0606ec366b3edfcdd0fb0` |
-| **Source Code (100% Pure Rust)** | [NEGATIVE-v1.4.0-source.zip](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.4.0/NEGATIVE-v1.4.0-source.zip) | Source | 599 KB | `c6dab18db8988e6cb0652b7b512df3f10bbb588fd15290c4169b92c172e494a5` |
+| **Windows 10/11 (x64 64-bit Installer)** | $12.99 MB | `f2bb9f9c5782c41765a1fac199a140786f17cde4da76e61ea47ac93b71bfe8a9` |
+| **Windows 10/11 (x64 64-bit Portable)** | $11.83 MB | `f3865d02bc626d6e123a5348c276e6a382b25f880eaa81b498c2bf10088eb601` |
+| **Windows 10/11/7 (x86 32-bit Portable)** | $11.70 MB | `e7c9f7ef755ee340d21e1dd56aed7e3f0ee91175da4d52fe8292f6d298bcb89e` |
+| **Windows 10/11 (ARM64 64-bit Portable)** | $11.74 MB | `cbde3a9441cc3abf6b57e468f6b5d302aa434cfd363bfbfec5cbb8ecf3a5d1aa` |
+| **macOS Universal (Apple Silicon + Intel)** | $12.72 MB | `6814e7884b5c9edeb4fe575964851d45b7ed118dca9b11c44c784559c5896c45` |
+| **macOS Apple Silicon (M1/M2/M3/M4)** | $12.10 MB | `e65349e440667be91ea76ddd929318e139151e18f09ba425e41473d41c91491a` |
+| **macOS Intel (x86_64 64-bit)** | $12.14 MB | `10b3fb55d89b54f692011c85fed5961eb5f5ae62680e10a3753108f4582e9b18` |
+| **Linux (x86_64 64-bit)** | $1832 KB | `e85907978990460e48febefa04c01ea57793723f0af0c2df6c9c1c69d542cff0` |
+| **Linux (ARM64 64-bit)** | $1796 KB | `df559d2edeb1261b408bba8750d8261e4ae53043a00d598d5fe84c6ce341b38d` |
+| **Source Code (100% Pure Rust)** | $1609 KB | `6564c1b595f0bb059743da1ba2a77d27295d084e23f2f60a61a96a0e20132b4e` |
 
 > **Upgrading from an older version:** The Windows installer automatically upgrades your existing NEGATIVE installation while preserving all bookmarks, settings, extensions, and browsing data.
 
