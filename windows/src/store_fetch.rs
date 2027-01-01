@@ -183,3 +183,99 @@ pub fn fetch_and_unpack(id: &str, folder: &Path, icons_dir: &Path) -> Result<(Pa
 
     Ok((folder.to_path_buf(), format!("{name} {version} | Chrome Web Store")))
 }
+
+/// Downloads and unpacks a direct `.crx` URL (CRX3 or CRX2) straight into `folder`
+/// without prompting the user for a save location.
+pub fn fetch_crx_url(url: &str, folder: &Path, icons_dir: &Path) -> Result<(PathBuf, String), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Geçersiz eklenti adresi".into());
+    }
+    let _ = std::fs::remove_dir_all(folder);
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let crx_path = folder.join("_pkg.crx");
+    let zip_path = folder.join("_pkg.zip");
+
+    let status = Command::new("curl.exe")
+        .args(["-fsSL", "--max-time", "30", "-o", &crx_path.to_string_lossy(), url])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !status.success() {
+        let _ = std::fs::remove_dir_all(folder);
+        return Err("Eklenti paketi indirilemedi".into());
+    }
+
+    let bytes = std::fs::read(&crx_path).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&crx_path);
+    if bytes.len() < 16 || bytes.len() > MAX_CRX_BYTES {
+        let _ = std::fs::remove_dir_all(folder);
+        return Err("Paket boyutu geçersiz".into());
+    }
+    let (zip_offset, derived_id) = if &bytes[0..4] == b"Cr24" {
+        let ver = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+        if ver == 3 {
+            let hdr_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+            let off = 12usize.saturating_add(hdr_len);
+            let id = if off < bytes.len() {
+                proto_field(&bytes[12..off], 10000)
+                    .and_then(|sh| proto_field(sh, 1))
+                    .and_then(crx_id_from_bytes)
+            } else {
+                None
+            };
+            (off, id)
+        } else if ver == 2 {
+            let pub_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+            let sig_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+            (16usize.saturating_add(pub_len).saturating_add(sig_len), None)
+        } else {
+            let _ = std::fs::remove_dir_all(folder);
+            return Err("Desteklenmeyen CRX sürümü".into());
+        }
+    } else if &bytes[0..2] == b"PK" {
+        (0, None)
+    } else {
+        let _ = std::fs::remove_dir_all(folder);
+        return Err("Geçersiz CRX/ZIP paketi".into());
+    };
+    if zip_offset >= bytes.len() {
+        let _ = std::fs::remove_dir_all(folder);
+        return Err("CRX başlığı geçersiz".into());
+    }
+
+    std::fs::write(&zip_path, &bytes[zip_offset..]).map_err(|e| e.to_string())?;
+    let unpack = Command::new("tar.exe")
+        .args(["-xf", &zip_path.to_string_lossy(), "-C", &folder.to_string_lossy()])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()
+        .map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&zip_path);
+    let _ = std::fs::remove_dir_all(folder.join("_metadata"));
+    if !unpack.success() {
+        let _ = std::fs::remove_dir_all(folder);
+        return Err("Paket açılamadı".into());
+    }
+
+    let manifest_raw = std::fs::read_to_string(folder.join("manifest.json"))
+        .map_err(|_| "manifest.json bulunamadı".to_owned())?;
+    let name = extract_json_str(&manifest_raw, "name").unwrap_or_else(|| "Eklenti".to_owned());
+    let version = extract_json_str(&manifest_raw, "version").unwrap_or_else(|| "1.0".to_owned());
+    if let Some(id) = derived_id {
+        for key in ["48", "32", "64", "128", "default_icon"] {
+            if let Some(rel) = extract_json_str(&manifest_raw, key) {
+                if rel.to_ascii_lowercase().ends_with(".png") {
+                    let src = folder.join(&rel);
+                    if let Ok(meta) = std::fs::metadata(&src) {
+                        if meta.len() >= 24 && meta.len() <= 262_144 {
+                            let _ = std::fs::create_dir_all(icons_dir);
+                            let _ = std::fs::copy(&src, icons_dir.join(format!("{id}.png")));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok((folder.to_path_buf(), format!("{name} {version}")))
+}
