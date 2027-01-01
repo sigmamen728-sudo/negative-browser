@@ -458,7 +458,20 @@ impl Browser {
  let folder=base.join(format!("{id}-{stamp}"));
  let result=crate::store_fetch::fetch_and_unpack(&id,&folder,&icons);
  let _=tx.send(result);});}
- "storepoll"=>{let res=self.tools.store.as_ref().and_then(|rx|rx.try_recv().ok());if let Some(result)=res{let _=KillTimer(Some(self.ui.hwnd),41);self.tools.store=None;match result{Ok((path,summary))=>{self.tools.candidate=Some(path);self.ui.send(&format!("storeoffer:{summary}"));},Err(err)=>self.ui.send(&format!("extstatus:Paket alınamadı: {err}"))}}}
+ "storepoll"=>{let res=self.tools.store.as_ref().and_then(|rx|rx.try_recv().ok());if let Some(result)=res{let _=KillTimer(Some(self.ui.hwnd),41);self.tools.store=None;match result{Ok((path,summary))=>{self.tools.candidate=None;self.ui.send(&format!("extstatus:Yükleniyor: {summary}…"));post(self.ui.hwnd,Event::Command(format!("extadd {}",path.display())));},Err(err)=>self.ui.send(&format!("extstatus:Paket alınamadı: {err}"))}}}
+ "crx-url"=>{
+ if self.tools.store.is_some(){self.ui.send("extstatus:İndirme sürüyor.");return true;}
+ let url=arg.trim().to_owned();
+ if !url.starts_with("https://")&&!url.starts_with("http://"){return true;}
+ self.ui.open_extensions();
+ let icons=crate::extension_icons::directory(&self.profile);
+ let base=self.profile.join("StorePackages");let (tx,rx)=std::sync::mpsc::channel();self.tools.store=Some(rx);self.tools.candidate=None;
+ SetTimer(Some(self.ui.hwnd),41,150,None);self.ui.send("extstatus:Eklenti paketi indiriliyor ve kuruluyor…");
+ std::thread::spawn(move||{
+ let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+ let folder=base.join(format!("crx-{stamp}"));
+ let result=crate::store_fetch::fetch_crx_url(&url,&folder,&icons);
+ let _=tx.send(result);});}
  "storeinstall"=>{if let Some(path)=self.tools.candidate.take(){self.ui.send("extstatus:Yükleniyor…");post(self.ui.hwnd,Event::Command(format!("extadd {}",path.display())));}}
  "extpick"=>{use windows::Win32::UI::Controls::Dialogs::*;let mut buffer=vec![0u16;32768];let filter=wide("Eklenti manifesti\\0manifest.json\\0\\0");let mut dlg=OPENFILENAMEW{lStructSize:size_of::<OPENFILENAMEW>() as u32,hwndOwner:self.ui.hwnd,lpstrFile:PWSTR(buffer.as_mut_ptr()),nMaxFile:buffer.len() as u32,lpstrFilter:PCWSTR(filter.as_ptr()),Flags:OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER,..Default::default()};if GetOpenFileNameW(&mut dlg).as_bool(){let end=buffer.iter().position(|&c|c==0).unwrap_or(buffer.len());post(self.ui.hwnd,Event::Command(format!("extprepare {}",String::from_utf16_lossy(&buffer[..end]))));}}
  "bindings"=>self.tools.keys=arg.chars().filter(char::is_ascii_alphabetic).take(26).collect(),
