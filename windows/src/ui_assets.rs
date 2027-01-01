@@ -1,8 +1,8 @@
 //! Embedded UI templates, localization strings, and brand assets compiled directly into Rust.
 
 pub const SHELL_HTML: &str = r####"<!doctype html><html lang=tr><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; worker-src blob:"><style>*{box-sizing:border-box}body{margin:0;color:#edeaf6;background:#101017;font:14px 'Segoe UI Variable','Segoe UI',sans-serif}button,input,select{font:inherit;color:inherit}button{border:0;background:none;border-radius:9px;cursor:pointer}button:hover{background:#393743}header,nav{display:flex;align-items:center;padding:0 12px;gap:6px}header{height:44px;background:#19181f}nav{height:52px;background:#24232c;border-bottom:1px solid #393842}nav button,#add{width:34px;height:34px;font-size:20px}#tabs{display:flex;gap:4px;overflow:auto;scrollbar-width:none}.tab{display:flex;align-items:center;gap:8px;height:32px;min-width:72px;max-width:188px;padding:0 10px;color:#b9b5c9;animation:enter .18s;transition:background .15s,opacity .12s;position:relative}.tab.active{background:#393742;color:white}.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tab i{color:#b0a1fa;font-style:normal}.tab b{opacity:0;margin-left:auto}.tab:hover b,.tab:focus-visible b{opacity:1}.loading:after{content:'';position:absolute;bottom:0;width:25%;height:2px;background:#ae9eff;animation:load .8s infinite alternate}@keyframes load{from{left:10%}to{left:64%}}@keyframes enter{from{transform:translateY(6px);opacity:0}}.wake{animation:enter .3s}#add{display:inline-flex;align-items:center;justify-content:center;padding:0;transition:transform .22s cubic-bezier(.22,1.4,.36,1),background .18s,color .18s}#add:hover{transform:scale(1.12)}#add:active{transform:scale(.93)}form{display:flex;align-items:center;gap:12px;background:#17161e;border:1px solid #464250;border-radius:13px;padding:0 14px}.addr{flex:1;height:36px}.addr:focus-within,.search:focus-within{border-color:#ab9bec}input{flex:1;min-width:0;border:0;background:none;outline:0}main{height:calc(100vh - 96px);overflow:auto;padding:clamp(24px,5vw,70px) 7vw;background:radial-gradient(ellipse at 85% 0%,#27243755,transparent 65%),#111117}.brand{letter-spacing:.3em;font-weight:650;font-size:12px;color:#c8c3d9}.hero{isolation:isolate;position:relative;overflow:hidden;margin:22px 0 30px;padding:clamp(35px,5vw,78px);border-radius:24px;border:1px solid #45404f;background:linear-gradient(115deg,#25222e,#272636 72%,#302840);box-shadow:0 16px 40px #0003}h1{font-size:clamp(40px,5vw,76px);font-weight:520;letter-spacing:-.065em;margin:12px 0 32px}.date{color:#c1bbcf}.search{height:53px;width:min(72%,480px);background:#15141ce8}.search button{font-size:20px}.art{z-index:-1;position:absolute;right:0;top:0;width:41%;height:100%;transform:rotate(-26deg)}.art i{position:absolute;width:65%;height:75%;border:2px solid;border-color:#c9b7fa #8495da #525a92 #ad95da;border-radius:41%;transform:translate(calc(var(--n)*3px),calc(var(--n)*2px)) skewY(-13deg)}h2{font-size:14px;font-weight:550;color:#bcb7cb}.links{display:flex;gap:9px;flex-wrap:wrap}.links button{background:#24232b;border:1px solid #35343f;padding:13px 20px}.links button:hover{background:#322f3c}.panel{position:fixed;z-index:3;background:#25242e;border:1px solid #494651;box-shadow:0 14px 42px #0007;padding:8px;border-radius:14px;width:234px}.panel button,.panel label{display:block;width:100%;padding:9px;text-align:left}.panel select{background:#191820;color:#ddd;border:0;border-radius:5px;padding:4px}.panel button:disabled{opacity:.35}@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}</style>
-<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span>◎</span><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
-<div id=bookmarks><button id=saveSite title="Kısayol kaydet">☆</button><div id=bookmarkItems></div><button id=bookmarksMore title="Diğer yer işaretleri" aria-label="Diğer yer işaretleri" hidden>»</button></div><div id=bookmarksOverflow hidden></div><main><div class=brand>NEGATIVE</div><section class=hero><div class=date></div><h1>Yeni sekme</h1><form class=search><input placeholder="Web’de ara"><button title=Ara>↗</button></form><div class=art></div></section><h2>Hızlı erişim</h2><div class=links></div></main><aside class=panel hidden></aside>__LOCALIZATION__<script>
+<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span id=addrEngineBtn class=eng-switch role=button tabindex=0 aria-haspopup=listbox></span><div id=addrEnginePicker class=eng-picker hidden></div><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
+<div id=bookmarks><button id=saveSite title="Kısayol kaydet">☆</button><div id=bookmarkItems></div><button id=bookmarksMore title="Diğer yer işaretleri" aria-label="Diğer yer işaretleri" hidden>»</button></div><div id=bookmarksOverflow hidden></div><main><div class=brand>NEGATIVE</div><section class=hero><div class=date></div><h1>Yeni sekme</h1><form class=search><span id=homeEngineBtn class="eng-switch eng-home" role=button tabindex=0 aria-haspopup=listbox></span><div id=homeEnginePicker class="eng-picker eng-picker-home" hidden></div><input placeholder="Web’de ara"><button title=Ara>↗</button></form><div class=art></div></section><h2>Hızlı erişim</h2><div class=links></div></main><aside class=panel hidden></aside>__LOCALIZATION__<script>
 const $=x=>document.querySelector(x),send=x=>chrome.webview.postMessage(x),panel=$('aside'),tabs=$('#tabs');let rows=[],drag,activeTab,activeUrl;
 const address=$('#address'),homeSearch=$('.search input'),drafts=new Map(),searchDrafts=new Map();
 address.oninput=()=>{if(activeTab)drafts.set(activeTab,address.value)};
@@ -638,6 +638,7 @@ function applySettings() { syncBraveState();
     $('#stats').hidden=!cfg.showStats;
     send('bookmarks '+Number(cfg.bookmarksBar));
     send('searchengine '+(cfg.searchEngine||'google'));
+    if(window.__syncSearchEngineUI)window.__syncSearchEngineUI();
     send('powermode '+cfg.power);
     send('delay '+cfg.sleepDelay);
     send('ramlimit '+cfg.ramLimit);
@@ -721,6 +722,7 @@ function applyLanguage(){
     address.placeholder=t.search;
     $('#homeButton').title=tr('Ana sayfa','Home');$('#homeButton').setAttribute('aria-label',tr('Ana sayfa','Home'));
     homeSearch.placeholder=t.web;
+    if(window.__syncSearchEngineUI)window.__syncSearchEngineUI();
     $('.hero h1').textContent=t.tab;
     $('main h2').textContent=t.quick;
     for(const [selector,label] of [['[data-c=back]','Geri'],['[data-c=forward]','İleri'],['[data-c=reload]','Yenile'],['.search button','Ara']]){
@@ -1622,7 +1624,86 @@ if(!data.startsWith('result:'))return;let [,type,id,raw]=data.match(/^result:([^
     }
 }else if(type==='heap'&&Number.isFinite(r.usedSize)){taskHeap.set(id,r.usedSize);
     const output=$('#taskRows')?.querySelector('[data-heap="'+id+'"]');
-    if(output)output.textContent=tr('JS belleği')+' · '+mib(r.usedSize)}else if(type==='preview'&&r.data){shots.set(id,'data:image/jpeg;base64,'+r.data);if(!center.hidden&&view===names[0]){let cards=body.querySelectorAll('.card');for(let c of cards){if(c.querySelector('button')?.textContent===rows.find(t=>t[0]===id)?.[2]&&!c.querySelector('img')){let img=new Image();img.src=shots.get(id);c.prepend(img)}}}}else if(type==='network'&&view===names[5]){body.replaceChildren();let list=r.result?.value||[];if(!list.length)line(tr('Kaydedilmiş kaynak yok.'));for(let [u,k,ms,b] of list){let d=line(k+' · '+ms+' ms · '+b+' B');d.append(el('small',u))}}else if((type==='shot'||type==='capture')&&r.data){saveBrowserCapture(r.data,type==='shot')}else if(r.exceptionDetails)toast(tr('Bu sayfada işlem kullanılamıyor'))}catch{toast(tr('İşlem tamamlanamadı'))}});send('init');setTimeout(()=>{if(!ready)send('init')},900)})();
+    if(output)output.textContent=tr('JS belleği')+' · '+mib(r.usedSize)}else if(type==='preview'&&r.data){shots.set(id,'data:image/jpeg;base64,'+r.data);if(!center.hidden&&view===names[0]){let cards=body.querySelectorAll('.card');for(let c of cards){if(c.querySelector('button')?.textContent===rows.find(t=>t[0]===id)?.[2]&&!c.querySelector('img')){let img=new Image();img.src=shots.get(id);c.prepend(img)}}}}else if(type==='network'&&view===names[5]){body.replaceChildren();let list=r.result?.value||[];if(!list.length)line(tr('Kaydedilmiş kaynak yok.'));for(let [u,k,ms,b] of list){let d=line(k+' · '+ms+' ms · '+b+' B');d.append(el('small',u))}}else if((type==='shot'||type==='capture')&&r.data){saveBrowserCapture(r.data,type==='shot')}else if(r.exceptionDetails)toast(tr('Bu sayfada işlem kullanılamıyor'))}catch{toast(tr('İşlem tamamlanamadı'))}});send('init');setTimeout(()=>{if(!ready)send('init')},900);
+(()=>{
+ const ENGINES=[
+  {id:'google',name:'Google',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.24c1.89-1.74 2.98-4.3 2.98-7.35z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.24-2.5c-.9.6-2.04.95-3.38.95-2.6 0-4.8-1.76-5.58-4.12H3.07v2.58A9.99 9.99 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.42 13.91a6.02 6.02 0 0 1 0-3.82V7.51H3.07a9.99 9.99 0 0 0 0 8.98l3.35-2.58z"/><path fill="#EA4335" d="M12 5.97c1.47 0 2.78.5 3.82 1.5l2.86-2.86C16.95 2.99 14.7 2 12 2A9.99 9.99 0 0 0 3.07 7.51l3.35 2.58C7.2 7.73 9.4 5.97 12 5.97z"/></svg>'},
+  {id:'bing',name:'Bing',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#00A4EF" d="M6.2 3l3.6 1.27v11.15l5.08-2.93-2.36-1.11-1.48-3.69 7.56 2.66v3.98L9.8 19.5 6.2 17.5V3z"/><path fill="#36C2FF" d="M9.8 15.42l5.08-2.93-2.36-1.11 6.08 3v-.05L9.8 19.5v-4.08z"/></svg>'},
+  {id:'duckduckgo',name:'DuckDuckGo',svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#DE5833"/><path fill="#fff" d="M14.9 15.9c-1.8.6-4.4.4-5.2-1.5-.8-1.9-.3-5.2.8-6.6 1.1-1.3 2.9-1.4 4.1-.3.8.7 1.1 1.7 1.3 2.5 1.1.2 2.4.5 2.6 1.1.2.6-.7 1.1-1.9 1.3-.3 0-.7 0-1-.1-.2.9.2 1.8.9 2.3-.4.7-.9 1.1-1.6 1.3z"/><circle cx="12.8" cy="9.7" r=".85" fill="#1e2430"/><path fill="#FED304" d="M10.4 16.5l1.6-.7 1.5.7-1.5 1.1z"/></svg>'}
+ ];
+ const pairs=[
+  {btn:$('#addrEngineBtn'),picker:$('#addrEnginePicker'),input:address},
+  {btn:$('#homeEngineBtn'),picker:$('#homeEnginePicker'),input:homeSearch}
+ ];
+ function getEng(id){return ENGINES.find(e=>e.id===id)||ENGINES[0]}
+ function closePickers(){
+  for(const p of pairs){
+   if(!p.picker)continue;
+   p.picker.hidden=true;
+   p.btn?.classList.remove('open');
+  }
+ }
+ function selectEngine(id,focusInput){
+  const eng=getEng(id);
+  cfg.searchEngine=eng.id;
+  closePickers();
+  applySettings();
+  save();
+  toast(tr('Arama motoru: ','Search engine: ')+eng.name);
+  if(focusInput)focusInput.focus();
+ }
+ function buildPicker(p){
+  if(!p.picker||!p.btn)return;
+  p.picker.replaceChildren();
+  for(const eng of ENGINES){
+   const opt=el('span','','eng-opt');
+   opt.setAttribute('role','option');
+   opt.tabIndex=0;
+   opt.dataset.eng=eng.id;
+   opt.innerHTML=eng.svg+'<b>'+eng.name+'</b>';
+   opt.onclick=e=>{e.stopPropagation();selectEngine(eng.id,p.input)};
+   opt.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();selectEngine(eng.id,p.input)}else if(e.key==='Escape'){closePickers()}};
+   p.picker.append(opt);
+  }
+  p.btn.onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   const willOpen=p.picker.hidden;
+   closePickers();
+   if(willOpen){p.picker.hidden=false;p.btn.classList.add('open');}
+  };
+  p.btn.oncontextmenu=e=>{
+   e.preventDefault();e.stopPropagation();
+   const idx=ENGINES.findIndex(x=>x.id===(cfg.searchEngine||'google'));
+   const next=ENGINES[(idx+1)%ENGINES.length];
+   selectEngine(next.id,p.input);
+  };
+  p.btn.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();p.btn.click();}
+   else if(e.key==='Escape'){closePickers();}
+  };
+ }
+ for(const p of pairs)buildPicker(p);
+ document.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('.eng-switch,.eng-picker'))closePickers();
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePickers()});
+ window.__syncSearchEngineUI=()=>{
+  const eng=getEng(cfg.searchEngine||'google');
+  const tip=tr('Arama motoru: ','Search engine: ')+eng.name+' ('+tr('değiştirmek için tıkla','click to switch')+')';
+  for(const p of pairs){
+   if(!p.btn)continue;
+   p.btn.innerHTML=eng.svg+'<i class="eng-caret">▾</i>';
+   p.btn.title=tip;
+   p.btn.setAttribute('aria-label',tip);
+   if(p.picker){
+    for(const opt of p.picker.querySelectorAll('.eng-opt')){
+     opt.classList.toggle('active',opt.dataset.eng===eng.id);
+    }
+   }
+  }
+ };
+ window.__syncSearchEngineUI();
+})();})();
 </script>
 <style>.toolshelf{margin:30px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.toolshelf button{display:flex;align-items:center;gap:9px;padding:15px 12px;background:linear-gradient(125deg,#292635,#201f29);border:1px solid #3c384b;text-align:left}.toolshelf button:hover{border-color:var(--accent);transform:translateY(-2px)}.toolshelf i{font:20px "Segoe UI";color:var(--accent)}.toolshelf small{margin-left:auto;color:#988eac}.hero time{position:absolute;top:15px;right:20px;font-size:12px;letter-spacing:.12em;color:#c2bbd6}.brand:after{content:' ULTIMATE';color:var(--accent);letter-spacing:.17em}.line{overflow-wrap:anywhere}@media(max-width:850px){.toolshelf{grid-template-columns:1fr 1fr}#center{grid-template-columns:150px 1fr}}@media(prefers-reduced-motion:no-preference){body:not(.silent) .art{animation:orbit 14s ease-in-out infinite alternate}@keyframes orbit{to{transform:rotate(-20deg) translateY(4px)}}}</style>
 
@@ -1970,11 +2051,28 @@ main{height:calc(100vh - 122px)!important}
 
 nav>button{width:32px;height:32px;border-radius:9px;transition:background .16s cubic-bezier(.22,1,.36,1),transform .16s cubic-bezier(.22,1,.36,1)}
 nav>button:active{transform:scale(.92)}
-nav form.addr{height:34px;padding:0 13px;gap:9px;font-size:13px;transition:border-color .18s,box-shadow .18s,background .18s}
-nav form.addr span{opacity:.55;font-size:13px}
+nav form.addr{height:34px;padding:0 11px 0 6px;gap:7px;font-size:13px;position:relative;transition:border-color .18s,box-shadow .18s,background .18s}
+nav form.addr>span:not(.eng-switch){opacity:.55;font-size:13px}
 nav form.addr:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
 
-.hero .search{height:48px;padding:0 16px;font-size:14px;transition:border-color .2s,box-shadow .2s,transform .2s cubic-bezier(.22,1,.36,1)}
+.hero .search{height:48px;padding:0 14px 0 8px;gap:9px;font-size:14px;position:relative;transition:border-color .2s,box-shadow .2s,transform .2s cubic-bezier(.22,1,.36,1)}
+.eng-switch{flex:none;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 6px;border-radius:8px;cursor:pointer;user-select:none;opacity:1!important;background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid color-mix(in srgb,var(--border) 55%,transparent);transition:background .15s,border-color .15s,transform .14s}
+.eng-switch.eng-home{height:32px;padding:0 9px;border-radius:11px;gap:4px}
+.eng-switch:hover,.eng-switch.open{background:color-mix(in srgb,var(--accent) 18%,var(--entry));border-color:color-mix(in srgb,var(--accent) 52%,var(--border))}
+.eng-switch:active{transform:scale(.94)}
+.eng-switch svg{width:14px;height:14px;display:block;flex:none}
+.eng-switch.eng-home svg{width:17px;height:17px}
+.eng-caret{font-style:normal;font-size:9px;line-height:1;opacity:.68;color:var(--ink);transition:transform .16s}
+.eng-switch.open .eng-caret{transform:rotate(180deg);opacity:1}
+.eng-picker{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar) 92%,var(--entry));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));box-shadow:0 4px 14px rgba(0,0,0,.22);flex:none;animation:enter .14s ease}
+.eng-picker[hidden]{display:none!important}
+.eng-opt{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;cursor:pointer;font-size:11.5px;color:var(--muted);user-select:none;white-space:nowrap;transition:background .14s,color .14s}
+.eng-picker-home .eng-opt{height:28px;padding:0 9px;font-size:12.5px;border-radius:8px}
+.eng-opt svg{width:13px;height:13px;display:block;flex:none}
+.eng-picker-home .eng-opt svg{width:15px;height:15px}
+.eng-opt b{font-weight:600}
+.eng-opt:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.eng-opt.active{background:color-mix(in srgb,var(--accent) 22%,var(--entry));color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
 .hero .search:focus-within{transform:translateY(-1px);box-shadow:0 10px 28px rgba(0,0,0,.18),0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
 .links button,.toolshelf button{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s,background .18s,box-shadow .18s}
 .links button:hover{transform:translateY(-1.5px);box-shadow:0 6px 18px rgba(0,0,0,.14)}
