@@ -56,6 +56,10 @@ pub enum SearchEngine {
     Google,
     Bing,
     DuckDuckGo,
+    Brave,
+    Yandex,
+    Startpage,
+    Yahoo,
 }
 
 impl SearchEngine {
@@ -63,15 +67,23 @@ impl SearchEngine {
         match s.trim().to_ascii_lowercase().as_str() {
             "bing" => Self::Bing,
             "duckduckgo" | "ddg" => Self::DuckDuckGo,
+            "brave" => Self::Brave,
+            "yandex" => Self::Yandex,
+            "startpage" => Self::Startpage,
+            "yahoo" => Self::Yahoo,
             _ => Self::Google,
         }
     }
 
-    pub fn base_url(self) -> &'static str {
+    pub fn base_url_and_param(self) -> (&'static str, &'static str) {
         match self {
-            Self::Google => "https://www.google.com/search",
-            Self::Bing => "https://www.bing.com/search",
-            Self::DuckDuckGo => "https://duckduckgo.com/",
+            Self::Google => ("https://www.google.com/search", "q"),
+            Self::Bing => ("https://www.bing.com/search", "q"),
+            Self::DuckDuckGo => ("https://duckduckgo.com/", "q"),
+            Self::Brave => ("https://search.brave.com/search", "q"),
+            Self::Yandex => ("https://yandex.com/search/", "text"),
+            Self::Startpage => ("https://www.startpage.com/do/search", "q"),
+            Self::Yahoo => ("https://search.yahoo.com/search", "p"),
         }
     }
 }
@@ -114,8 +126,9 @@ pub fn destination_with_engine(input: &str, engine: SearchEngine) -> Result<Url,
             return Err("That web address is invalid.");
         }
     }
-    let mut url = Url::parse(engine.base_url()).expect("constant URL is valid");
-    url.query_pairs_mut().append_pair("q", input);
+    let (base, param) = engine.base_url_and_param();
+    let mut url = Url::parse(base).expect("constant URL is valid");
+    url.query_pairs_mut().append_pair(param, input);
     Ok(url)
 }
 
