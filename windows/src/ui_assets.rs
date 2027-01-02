@@ -1,7 +1,7 @@
 //! Embedded UI templates, localization strings, and brand assets compiled directly into Rust.
 
 pub const SHELL_HTML: &str = r####"<!doctype html><html lang=tr><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:; worker-src blob:"><style>*{box-sizing:border-box}body{margin:0;color:#edeaf6;background:#101017;font:14px 'Segoe UI Variable','Segoe UI',sans-serif}button,input,select{font:inherit;color:inherit}button{border:0;background:none;border-radius:9px;cursor:pointer}button:hover{background:#393743}header,nav{display:flex;align-items:center;padding:0 12px;gap:6px}header{height:44px;background:#19181f}nav{height:52px;background:#24232c;border-bottom:1px solid #393842}nav button,#add{width:34px;height:34px;font-size:20px}#tabs{display:flex;gap:4px;overflow:auto;scrollbar-width:none}.tab{display:flex;align-items:center;gap:8px;height:32px;min-width:72px;max-width:188px;padding:0 10px;color:#b9b5c9;animation:enter .18s;transition:background .15s,opacity .12s;position:relative}.tab.active{background:#393742;color:white}.tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tab i{color:#b0a1fa;font-style:normal}.tab b{opacity:0;margin-left:auto}.tab:hover b,.tab:focus-visible b{opacity:1}.loading:after{content:'';position:absolute;bottom:0;width:25%;height:2px;background:#ae9eff;animation:load .8s infinite alternate}@keyframes load{from{left:10%}to{left:64%}}@keyframes enter{from{transform:translateY(6px);opacity:0}}.wake{animation:enter .3s}#add{display:inline-flex;align-items:center;justify-content:center;padding:0;transition:transform .22s cubic-bezier(.22,1.4,.36,1),background .18s,color .18s}#add:hover{transform:scale(1.12)}#add:active{transform:scale(.93)}form{display:flex;align-items:center;gap:12px;background:#17161e;border:1px solid #464250;border-radius:13px;padding:0 14px}.addr{flex:1;height:36px}.addr:focus-within,.search:focus-within{border-color:#ab9bec}input{flex:1;min-width:0;border:0;background:none;outline:0}main{height:calc(100vh - 96px);overflow:auto;padding:clamp(24px,5vw,70px) 7vw;background:radial-gradient(ellipse at 85% 0%,#27243755,transparent 65%),#111117}.brand{letter-spacing:.3em;font-weight:650;font-size:12px;color:#c8c3d9}.hero{isolation:isolate;position:relative;overflow:hidden;margin:22px 0 30px;padding:clamp(35px,5vw,78px);border-radius:24px;border:1px solid #45404f;background:linear-gradient(115deg,#25222e,#272636 72%,#302840);box-shadow:0 16px 40px #0003}h1{font-size:clamp(40px,5vw,76px);font-weight:520;letter-spacing:-.065em;margin:12px 0 32px}.date{color:#c1bbcf}.search{height:53px;width:min(72%,480px);background:#15141ce8}.search button{font-size:20px}.art{z-index:-1;position:absolute;right:0;top:0;width:41%;height:100%;transform:rotate(-26deg)}.art i{position:absolute;width:65%;height:75%;border:2px solid;border-color:#c9b7fa #8495da #525a92 #ad95da;border-radius:41%;transform:translate(calc(var(--n)*3px),calc(var(--n)*2px)) skewY(-13deg)}h2{font-size:14px;font-weight:550;color:#bcb7cb}.links{display:flex;gap:9px;flex-wrap:wrap}.links button{background:#24232b;border:1px solid #35343f;padding:13px 20px}.links button:hover{background:#322f3c}.panel{position:fixed;z-index:3;background:#25242e;border:1px solid #494651;box-shadow:0 14px 42px #0007;padding:8px;border-radius:14px;width:234px}.panel button,.panel label{display:block;width:100%;padding:9px;text-align:left}.panel select{background:#191820;color:#ddd;border:0;border-radius:5px;padding:4px}.panel button:disabled{opacity:.35}@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}</style>
-<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span id=addrEngineBtn class=eng-switch role=button tabindex=0 aria-haspopup=listbox></span><div id=addrEnginePicker class=eng-picker hidden></div><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
+<header><div id=winControls aria-label="Pencere denetimleri"><button id=winClose class="wc wc-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg></button><button id=winMin class="wc wc-min" title="Küçült" aria-label="Küçült"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"/></svg></button><button id=winMax class="wc wc-max" title="Ekranı kapla" aria-label="Ekranı kapla"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.6v6.8M2.6 6h6.8"/></svg></button></div><div id=tabGroups></div><div id=tabs></div><button id=add title="Yeni sekme" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></header><nav><button data-c=back title=Geri aria-label=Geri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button data-c=forward title=İleri aria-label=İleri><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button data-c=reload title=Yenile aria-label=Yenile><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button data-c=home id=homeButton title="Ana sayfa" aria-label="Ana sayfa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5L12 4l8 6.5"/><path d="M6.5 9.5V20h11V9.5"/></svg></button><form class=addr><span id=addrEngineBtn class=eng-switch role=button tabindex=0 aria-haspopup=listbox></span><div id=addrEnginePicker class=eng-picker hidden></div><input id=address placeholder="Web’de arayın veya adres girin"></form><button id=shieldsButton title="NEGATIVE Kalkanlar" aria-label="NEGATIVE Kalkanlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.4-7 10-4-1.6-7-5.2-7-10V6l7-3z"/></svg><span class="sh-cnt"></span></button><button id=extensionsButton title="Eklentiler" aria-label="Eklentiler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a2.3 2.3 0 1 0-3.4 0H7v4.3a2.3 2.3 0 1 0 0 3.4V18h4.3a2.3 2.3 0 1 0 3.4 0H19v-4.3a2.3 2.3 0 1 0 0-3.4V6.3h-4.3z"/></svg></button><button id=downloadsButton title="İndirilenler" aria-label="İndirilenler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 11.5L12 16l4.5-4.5"/><path d="M5 19.5h14"/></svg></button><button id=turboButton title="Turbo Mod" aria-label="Turbo Mod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg></button><button id=ramButton title="Tarayıcı belleği"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><output>— MiB</output></button><button id=statisticsButton title="İstatistikler" aria-label="İstatistikler" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19v-6"/><path d="M12 19V7"/><path d="M18 19v-9"/></svg></button><button id=settings title="Menü" aria-label="Menü" aria-haspopup=true><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></button></nav>
 <div id=bookmarks><button id=saveSite title="Kısayol kaydet">☆</button><div id=bookmarkItems></div><button id=bookmarksMore title="Diğer yer işaretleri" aria-label="Diğer yer işaretleri" hidden>»</button></div><div id=bookmarksOverflow hidden></div><main><div class=brand>NEGATIVE</div><section class=hero><div class=date></div><h1>Yeni sekme</h1><form class=search><span id=homeEngineBtn class="eng-switch eng-home" role=button tabindex=0 aria-haspopup=listbox></span><div id=homeEnginePicker class="eng-picker eng-picker-home" hidden></div><input placeholder="Web’de ara"><button title=Ara>↗</button></form><div class=art></div></section><h2>Hızlı erişim</h2><div class=links></div></main><aside class=panel hidden></aside>__LOCALIZATION__<script>
 const $=x=>document.querySelector(x),send=x=>chrome.webview.postMessage(x),panel=$('aside'),tabs=$('#tabs');let rows=[],drag,activeTab,activeUrl;
 const address=$('#address'),homeSearch=$('.search input'),drafts=new Map(),searchDrafts=new Map();
@@ -85,7 +85,7 @@ pub const ULTIMATE_HTML: &str = r####"<style>
 .task-details{flex:1;min-width:140px}.task-metrics{min-width:155px}.task-row button:disabled,#desk button:disabled{opacity:.55;cursor:default}
 </style><section id=center hidden><div id=rail></div><section id=desk><div class=deskbar><h1></h1><button aria-label=Kapat>×</button></div><div id=body></div></section></section>
 <script>
-(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,appearanceMode:'auto',searchEngine:'google',winControlsSide:'left',launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
+(()=>{const center=$('#center'),body=$('#body'),rail=$('#rail'),defaults={notes:'',clips:[],spaces:{},groups:{},collapsedGroups:[],theme:ACCENT,colorTheme:'classic',uiStyle:'classic',uiLayout:'classic',glassOpacity:12,glassBackdrop:'acrylic',glassBorder:14,glassRadius:14,glassTint:'theme',glassShader:true,glassPreset:'regular',glassRefraction:72,glassChroma:20,glassEdge:42,glassSpecular:48,glassFresnel:100,glassBlur:24,glassBevel:0,language:'tr',onboarded:false,motion:true,start:'',previous:[],keys:{},sites:{},marks:[],passwords:[],importedAccount:'',readingList:[],showHomeButton:true,showDownloadsButton:true,showExtensionsButton:true,showStatisticsButton:true,pins:[],hiddenExtensions:[],history:[],queries:[],bookmarksBar:true,suggestions:true,memoryBadge:true,showStats:true,light:false,appearanceMode:'auto',searchEngine:'google',engineHomePage:false,browserEngine:'chromium',standaloneEnginePath:'',winControlsSide:'left',launchIntro:true,saveHistory:true,keepSession:true,samplePeriod:10,backgroundJobs:false,sleepDelay:60,power:'balanced',ramLimit:2,passwordAutosave:true,tabLimit:20,blockAds:true,blockTrackers:true,lazyImages:false,preconnect:false,turboMode:false,turboHighCpu:true,turboHoverPrefetch:true,turboNoPageAnim:false,turboBlockFonts:false,fingerprintShield:true,shieldsDisabled:[]};let cfg=structuredClone(defaults),ready=false,view='',previous=[],perf='',timer,downloadTimer,shots=new Map(),search='',sessionKey='',detectedBrowsers=[],importStatus='',current=()=>rows.find(t=>t[1].includes('a')),host=u=>{try{return new URL(u).hostname}catch{return ''}};
 $('#winClose').onclick=()=>send('win-close');
 $('#winMin').onclick=()=>send('win-min');
 $('#winMax').onclick=()=>send('win-max');
@@ -175,6 +175,20 @@ function applyTheme(){
   document.body.classList.toggle('light',cfg.light);
   document.documentElement.style.setProperty('--accent',cfg.theme);
  }
+ const et=window.__extTheme;
+ const mainEl=$('main');
+ if(et&&typeof et==='object'){
+  if(et.chrome)document.body.style.setProperty('--chrome',et.chrome);
+  if(et.toolbar)document.body.style.setProperty('--toolbar',et.toolbar);
+  if(et.canvas)document.body.style.setProperty('--canvas',et.canvas);
+  if(et.entry)document.body.style.setProperty('--entry',et.entry);
+  if(et.ink)document.body.style.setProperty('--ink',et.ink);
+  if(et.muted)document.body.style.setProperty('--muted',et.muted);
+  if(et.accent)document.documentElement.style.setProperty('--accent',et.accent);
+  if(mainEl&&et.ntpImage){mainEl.style.backgroundImage='url("'+et.ntpImage+'")';mainEl.style.backgroundSize='cover';mainEl.style.backgroundPosition='center';}
+ }else if(mainEl){
+  mainEl.style.backgroundImage='';
+ }
  const rawOp=Number(cfg.glassOpacity);
  const op=Number.isFinite(rawOp)?Math.max(0,Math.min(75,rawOp)):12;
  const rawBdr=Number(cfg.glassBorder);
@@ -216,6 +230,11 @@ function openURLs(list){exit();for(const u of list)if(/^https?:\/\//i.test(u))se
 const actions={'Yeni sekme':()=>act('new'),'Son kapatılan sekme':()=>act('restore'),'Sekme ara':()=>show(names[0]),'Sekmeyi kilitle / aç':()=>act('lock '+current()[0]),'Sesi aç / kapat':()=>act('mute '+current()[0]),'Odak modu':()=>{document.body.classList.toggle('focus');act('focusmode')},'Okuma görünümü':()=>act('reader'),'Video penceresi':()=>act('popout'),'Ekran görüntüsü · PNG':()=>act('shot'),'Sayfayı kaydet · MHTML':()=>act('capture'),'Sekme görev yöneticisi':()=>show(names[15]),'Chromium görev yöneticisi':()=>act('memory'),'Geliştirici araçları':()=>act('inspect')};
 function goHome(){
     const start=cfg.start.trim();
+    if(cfg.engineHomePage){
+        const map={google:'https://www.google.com/',bing:'https://www.bing.com/',duckduckgo:'https://duckduckgo.com/',brave:'https://search.brave.com/',yandex:'https://yandex.com/',startpage:'https://www.startpage.com/',yahoo:'https://search.yahoo.com/'};
+        send('go '+(map[cfg.searchEngine||'google']||map.google));
+        return;
+    }
     if(start)act('go '+start);else act('home');
 }
 $('#homeButton').onclick=goHome;
@@ -304,8 +323,8 @@ if(view===names[12]){
     }
     filter.oninput=paint;paint();return;
 }
-if(view===names[13]){line(BRAND+' v'+(window.NegativeUpdater?.currentVersion||'1.1.0'));line(tr('Windows tarayıcısı · Saf Rust + Chromium (WebView2)','Windows browser · Pure Rust + Chromium (WebView2)'));const updRow=line(tr('Güncelleme','Updates'));const updSt=el('span','','upd-inline-status');updSt.id='negUpdInlineStatus';const updBtn=btn(tr('GitHub güncellemelerini denetle','Check GitHub for updates'),()=>window.NegativeUpdater?.checkManual(updBtn,updSt),updRow);updRow.append(updSt);btn(tr('GitHub sayfasını aç','Open GitHub repository'),()=>act('open https://github.com/sigmamen728-sudo/negative-browser'));return;}
-const settingsSearch=settingsFilter();btn(tr('Dil ve Windows ayarları'),()=>welcome(false));btn(tr('Piksel yengeç animasyonunu izle','Replay pixel crab intro'),()=>window.NegativeCrabIntro?.play());const updLine=line(BRAND+' v'+(window.NegativeUpdater?.currentVersion||'1.1.0'));const updStatus=el('span','','upd-inline-status');updStatus.id='negUpdInlineStatus';const updCheckBtn=btn(tr('Güncellemeleri denetle','Check for updates'),()=>window.NegativeUpdater?.checkManual(updCheckBtn,updStatus),updLine);updLine.append(updStatus);browserSettings();let d=line(tr('Vurgu rengi'));const dots=el('div','','accent-dots');d.append(dots);for(let color of [ACCENT,'#60CDFF','#3DD6C6','#7FAEF5','#94E2D5','#88C0D0','#A1EFE4','#8EC07C','#69d9c1','#ed9cbd']){let b=btn('●',()=>{cfg.theme=color;apply();save();render()},dots);b.style.color=color;b.title=color;b.classList.toggle('active',(cfg.theme||'').toLowerCase()===color.toLowerCase())}btn(tr('Tema rengini sıfırla','Reset theme accent'),()=>{const def=getThemeDef();const pal=def.id==='classic'?null:(def.mode==='light'||(def.mode==='dual'&&cfg.light)?(def.light||def.dark):(def.dark||def.light));cfg.theme=pal?pal.accent:ACCENT;apply();save();render()},d);btn(tr(cfg.motion?'Animasyonları kapat':'Animasyonları aç'),()=>{cfg.motion=!cfg.motion;apply();save();render()});let l=line(tr('Başlangıç adresi')),i=field(l,cfg.start,'https://…');i.onchange=()=>{cfg.start=i.value;save()};let k=line(tr('Kısayol')),sel=el('select');for(let n of Object.keys(actions))sel.add(new Option(tr(n),n));k.append(sel);let key=field(k,'',tr('Alt + harf'));key.maxLength=1;btn(tr('Ata'),()=>{if(/^[a-z]$/i.test(key.value)){cfg.keys[key.value.toLowerCase()]=sel.value;save();toast(tr('Kısayol kaydedildi'))}},k);settingsSearch.focus()}
+if(view===names[13]){line(BRAND+' v'+(window.NegativeUpdater?.currentVersion||'1.5.0'));line(tr('Windows tarayıcısı · Saf Rust + Chromium (WebView2)','Windows browser · Pure Rust + Chromium (WebView2)'));const updRow=line(tr('Güncelleme','Updates'));const updSt=el('span','','upd-inline-status');updSt.id='negUpdInlineStatus';const updBtn=btn(tr('GitHub güncellemelerini denetle','Check GitHub for updates'),()=>window.NegativeUpdater?.checkManual(updBtn,updSt),updRow);updRow.append(updSt);btn(tr('GitHub sayfasını aç','Open GitHub repository'),()=>act('open https://github.com/sigmamen728-sudo/negative-browser'));return;}
+const settingsSearch=settingsFilter();btn(tr('Dil ve Windows ayarları'),()=>welcome(false));const updLine=line(BRAND+' v'+(window.NegativeUpdater?.currentVersion||'1.5.0'));const updStatus=el('span','','upd-inline-status');updStatus.id='negUpdInlineStatus';const updCheckBtn=btn(tr('Güncellemeleri denetle','Check for updates'),()=>window.NegativeUpdater?.checkManual(updCheckBtn,updStatus),updLine);updLine.append(updStatus);browserSettings();let d=line(tr('Vurgu rengi'));const dots=el('div','','accent-dots');d.append(dots);for(let color of [ACCENT,'#60CDFF','#3DD6C6','#7FAEF5','#94E2D5','#88C0D0','#A1EFE4','#8EC07C','#69d9c1','#ed9cbd']){let b=btn('●',()=>{cfg.theme=color;apply();save();render()},dots);b.style.color=color;b.title=color;b.classList.toggle('active',(cfg.theme||'').toLowerCase()===color.toLowerCase())}btn(tr('Tema rengini sıfırla','Reset theme accent'),()=>{const def=getThemeDef();const pal=def.id==='classic'?null:(def.mode==='light'||(def.mode==='dual'&&cfg.light)?(def.light||def.dark):(def.dark||def.light));cfg.theme=pal?pal.accent:ACCENT;apply();save();render()},d);settingsSearch.focus()}
 const localLabel=name=>I18n.text(cfg.language,name);
 let lastZoom='',statistics='0|0|0';
 const wordKeys={
@@ -414,101 +433,89 @@ function browserSettings() {
         const title=el('label',label),select=el('select');
         for(const [value,text] of options)select.add(new Option(text,value));
         select.value=cfg[key];
-        select.onchange=()=>{cfg[key]=type(select.value);applySettings();save();};
+        select.onchange=()=>{cfg[key]=type(select.value);applySettings();save();if(key==='uiStyle')render();};
         title.append(select);row.append(title);
     }
     toggle(tr('Yer işaretleri çubuğu','Bookmarks bar'),'bookmarksBar');
-    toggle(tr('Geçmişten ve yer işaretlerinden arama önerileri','Search suggestions from history and bookmarks'),'suggestions');
-    toggle(tr('Sağ üstte bellek göstergesi','Show memory in the toolbar'),'memoryBadge');
-    toggle(tr('Yeni sekmede istatistikler','New-tab statistics'),'showStats');
-    toggle(tr('Ana sayfa düğmesini göster','Show Home button'),'showHomeButton');
-    toggle(tr('İndirilenler düğmesini göster','Show Downloads button'),'showDownloadsButton');
-    toggle(tr('Eklentiler düğmesini göster','Show Extensions button'),'showExtensionsButton');
-    toggle(tr('İstatistikler düğmesini göster','Show Statistics button'),'showStatisticsButton');
     toggle(tr('Animasyonlar','Animations'),'motion');
-    toggle(tr('Arka plan işleme (multi-thread)','Optional background processing'),'backgroundJobs');
-    line(tr('Eklenti simgelerini, ekran görüntüsü dosyalarını ve ayar yazımlarını arka planda hazırlar. Web ağı ile sayfa görsellerini Chromium işler.',
-        'Adds a worker for extension icons and settings writes. Chromium handles web requests and page images.'));
-    toggle(tr('Kısa açılış animasyonu','Short startup animation'),'launchIntro');
-    toggle(tr('Gezinme geçmişi ve aramaları kaydet','Save browsing and search history'),'saveHistory');
-    toggle(tr('Son oturumun sekmelerini kaydet','Save last session tabs'),'keepSession');
-    choice(tr('Arama motoru','Search engine'),'searchEngine',[['google','Google (Chrome)'],['bing','Bing'],['duckduckgo','DuckDuckGo'],['brave','Brave Search'],['yandex','Yandex'],['startpage','Startpage'],['yahoo','Yahoo']]);
+    const turboWrap=el('div','','line theme-section turbo-card');
+    const turboHead=el('div','','theme-section-head');
+    turboHead.append(el('strong','⚡ '+tr('Turbo Mod (Maksimum Hız)','Turbo Mode (Maximum Speed)')),el('small',tr('Her şeyi en üst hız ayarlarına alır: yüksek CPU önceliği, bağlantı ön yükleme, anlık tepki','Maximizes speed: high CPU priority, hover prefetch, zero-delay UI, and aggressive optimizations')));
+    turboWrap.append(turboHead);
+    const turboBox=el('div','','glass-controls');
+    function turboToggle(lbl,key,isMaster=false){
+        const r=el('div','','glass-row');
+        const c=el('input');c.type='checkbox';c.checked=!!cfg[key];
+        c.onchange=()=>{
+            cfg[key]=c.checked;
+            if(isMaster&&c.checked){
+                cfg.power='speed';cfg.blockAds=true;cfg.blockTrackers=true;cfg.preconnect=true;cfg.lazyImages=true;cfg.motion=false;
+            }
+            applySettings();save();if(isMaster)render();
+        };
+        const l=el('label');l.style.cssText='display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;cursor:pointer';
+        l.append(el('span',lbl),c);r.append(l);turboBox.append(r);
+    }
+    turboToggle(tr('Turbo Modu Etkinleştir','Enable Turbo Mode'),'turboMode',true);
+    turboToggle(tr('Yüksek CPU önceliği (Windows HIGH_PRIORITY)','High CPU priority (Windows HIGH_PRIORITY)'),'turboHighCpu');
+    turboToggle(tr('Bağlantı üzerine gelince ön yükleme (Hover Prefetch)','Prefetch links on hover (DNS + TLS + Prefetch)'),'turboHoverPrefetch');
+    turboToggle(tr('Sayfa animasyonlarını sıfırla (0ms tepki)','Disable page animations (0ms response)'),'turboNoPageAnim');
+    turboToggle(tr('Harici web yazı tiplerini engelle (Ultra hızlı metin)','Block external web fonts (Ultra-fast text)'),'turboBlockFonts');
+    turboWrap.append(turboBox);
+    body.append(turboWrap);
+    const engWrap=el('div','','line theme-section');
+    const engHead=el('div','','theme-section-head');
+    engHead.append(el('strong','⚙ '+tr('Tarayıcı Altyapısı (Motor Seçimi)','Browser Engine (Rendering Engine)')),el('small',tr('WebKit kullanılmaz. Chromium (tam eklenti + GPU), Bağımsız Chromium veya NEGATIVE Saf Rust Motoru arasında geçiş yapın.','Zero WebKit. Switch between Chromium (full extensions + GPU), Standalone Chromium folder, or NEGATIVE Pure Rust Engine.')));
+    engWrap.append(engHead);
+    const engBox=el('div','','glass-controls');
+    const engRow=el('div','','glass-row');
+    const engSel=el('select');
+    for(const [v,a,b] of [
+        ['chromium','Chromium (Blink + V8 · Tam Eklenti & GPU)','Chromium (Blink + V8 · Full Extensions & GPU)'],
+        ['firefox','Firefox / Gecko Uyumluluk Profili (Eklentiler Çalışır)','Firefox / Gecko Compatibility Profile (Extensions Work)'],
+        ['standalone','Bağımsız Chromium (Taşınabilir Motor Klasörü)','Standalone Chromium (Portable Engine Folder)'],
+        ['rust','NEGATIVE Saf Rust Motoru (WinHTTP + Rust HTML · 0 JS)','NEGATIVE Pure Rust Engine (WinHTTP + Rust HTML · 0 JS)']
+    ])engSel.add(new Option(tr(a,b),v));
+    engSel.value=cfg.browserEngine||'chromium';
+    engSel.onchange=()=>{cfg.browserEngine=engSel.value;applySettings();save();render();toast(tr('Tarayıcı altyapısı güncellendi','Browser engine updated'));};
+    engRow.append(el('span',tr('Aktif altyapı','Active engine')),engSel);
+    engBox.append(engRow);
+    if((cfg.browserEngine||'chromium')==='standalone'){
+        const dirRow=el('div','','glass-row');
+        const dirIn=el('input');dirIn.value=cfg.standaloneEnginePath||'';dirIn.placeholder='C:\\...\\engine\\chromium (msedgewebview2.exe / chrome.exe)';
+        dirIn.style.cssText='flex:1;min-width:180px';
+        const saveDir=el('button',tr('Klasörü Kaydet','Save Folder'));
+        saveDir.onclick=()=>{cfg.standaloneEnginePath=dirIn.value.trim();save();send('engine-set-dir '+cfg.standaloneEnginePath);};
+        dirRow.append(dirIn,saveDir);
+        engBox.append(dirRow);
+    }
+    engWrap.append(engBox);
+    body.append(engWrap);
+    choice(tr('Arama motoru','Search engine'),'searchEngine',[['google','Google'],['bing','Bing'],['duckduckgo','DuckDuckGo'],['brave','Brave'],['yandex','Yandex'],['startpage','Startpage'],['yahoo','Yahoo']]);
+    choice(tr('Arayüz düzeni','Interface layout'),'uiLayout',[['classic',tr('Klasik','Classic')],['phi',tr('Basic','Basic')]]);
+    toggle(tr('Ana sayfada arama motorunu aç (Google/DuckDuckGo vb.)','Use search engine as Home page (Google/DuckDuckGo, etc.)'),'engineHomePage');
     choice(tr('Pencere düğmeleri konumu','Window buttons position'),'winControlsSide',[['left',tr('Sol (macOS)','Left (macOS)')],['right',tr('Sağ (Windows)','Right (Windows)')]]);
     choice(tr('Görünüm','Appearance'),'appearanceMode',[['auto',tr('Otomatik (Sistem)','Auto (System)')],['dark',tr('Koyu','Dark')],['light',tr('Açık','Light')]],value=>{cfg.light=value==='light'?true:value==='dark'?false:systemPrefersLight();return value;});
     choice(tr('Arayüz stili','Interface style'),'uiStyle',UI_STYLES.map(([value,a,b])=>[value,tr(a,b)]));
+    if(cfg.uiStyle==='liquid'){
     const glassWrap=el('div','','line theme-section');
     const glassHead=el('div','','theme-section-head');
-    glassHead.append(el('strong',tr('Liquid Glass ayarları','Liquid Glass settings')),el('small',tr('Cam şeffaflığı, bulanıklık türü ve kenarlık','Glass opacity, blur material, and borders')));
+    glassHead.append(el('strong',tr('Liquid Glass ayarları','Liquid Glass settings')),el('small',tr('Cam opaklığı ve köşe yuvarlaklığı','Glass opacity and corner roundness')));
     const glassBox=el('div','','glass-controls');
-    function glassSelect(label,key,opts){
-        const row=el('div','','glass-row');
-        const sel=el('select');
-        for(const [v,t] of opts)sel.add(new Option(t,v));
-        sel.value=String(cfg[key]??defaults[key]??'');
-        sel.onchange=()=>{cfg[key]=sel.value;if(cfg.uiStyle!=='liquid')cfg.uiStyle='liquid';apply();save();render();};
-        row.append(el('span',label),sel);
-        glassBox.append(row);
-    }
-    function glassSlider(label,key,min,max,unit,forceLiquid=true){
+    function glassSlider(label,key,min,max,unit){
         const row=el('div','','glass-row');
         const wrap=el('div','','glass-slider-wrap');
         const input=el('input');
         input.type='range';input.min=String(min);input.max=String(max);input.value=String(cfg[key]);
         const out=el('output',cfg[key]+unit);
-        input.oninput=()=>{
-            cfg[key]=Number(input.value);
-            out.textContent=cfg[key]+unit;
-            if(forceLiquid&&cfg.uiStyle!=='liquid')cfg.uiStyle='liquid';
-            applyTheme();
-        };
+        input.oninput=()=>{cfg[key]=Number(input.value);out.textContent=cfg[key]+unit;applyTheme();};
         input.onchange=()=>{save();};
         wrap.append(input,out);
         row.append(el('span',label),wrap);
         glassBox.append(row);
     }
-    glassSelect(tr('Arka plan cam türü','Backdrop material'),'glassBackdrop',[
-        ['acrylic',tr('Acrylic (Canlı bulanıklık)','Acrylic (Live blur)')],
-        ['mica',tr('Mica (Yumuşak duvar kağıdı)','Mica (Soft wallpaper)')],
-        ['mica-alt',tr('Mica Alt (Derin cam)','Mica Alt (Deep glass)')]
-    ]);
-    glassSelect(tr('Cam tonu','Glass tint'),'glassTint',[
-        ['theme',tr('Tema rengi','Theme color')],
-        ['dark',tr('Dumanlı siyah','Smoked dark')],
-        ['clear',tr('Saf şeffaf','Ultra clear')],
-        ['accent',tr('Vurgu tonu','Accent tint')]
-    ]);
     glassSlider(tr('Cam opaklığı','Glass opacity'),'glassOpacity',0,75,'%');
-    glassSlider(tr('Kenarlık parlaklığı','Border glow'),'glassBorder',0,40,'%');
-    glassSlider(tr('Köşe yuvarlaklığı','Corner roundness'),'glassRadius',0,24,' px',false);
-    const shaderToggleRow=el('div','','glass-row');
-    const shaderToggleLabel=el('label','');
-    shaderToggleLabel.style.cssText='display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;cursor:pointer';
-    const shaderToggleInput=document.createElement('input');
-    shaderToggleInput.type='checkbox';
-    shaderToggleInput.checked=cfg.glassShader!==false;
-    shaderToggleInput.onchange=()=>{
-        cfg.glassShader=shaderToggleInput.checked;
-        if(cfg.glassShader&&cfg.uiStyle!=='liquid')cfg.uiStyle='liquid';
-        applyTheme();save();
-    };
-    shaderToggleLabel.append(el('span',tr('WebGL Liquid Glass motoru (Kırılma ve ışık)','WebGL Liquid Glass engine (Refraction & lighting)')),shaderToggleInput);
-    shaderToggleRow.append(shaderToggleLabel);
-    glassBox.append(shaderToggleRow);
-    glassSelect(tr('Cam materyali (rust-glass)','Glass material (rust-glass)'),'glassPreset',[
-        ['regular',tr('Regular (Dengeli kristal cam)','Regular (Balanced crystal glass)')],
-        ['clear',tr('Clear (Saf şeffaf mercek)','Clear (Ultra-transparent lens)')],
-        ['thick',tr('Thick (Derin buzlu panel)','Thick (Deep frosted panel)')],
-        ['lens',tr('Lens / Blob (Sıvı damla kırılması)','Lens / Blob (Liquid droplet refraction)')]
-    ]);
-    glassSlider(tr('Kırılma (Refraction)','Refraction'),'glassRefraction',0,150,'%');
-    glassSlider(tr('Renk dağılımı (Dispersion)','Color dispersion'),'glassChroma',0,100,'%');
-    glassSlider(tr('Koyu kenar kırılması (Dark edge)','Dark edge refraction'),'glassEdge',0,100,'%');
-    glassSlider(tr('Işık halkası (Specular rim)','Specular rim'),'glassSpecular',0,100,'%');
-    glassSlider(tr('İç parlama (Inner glow)','Inner glow'),'glassFresnel',0,150,'%');
-    glassSlider(tr('Bulanıklık (Blur)','Backdrop blur'),'glassBlur',0,100,'%');
-    const previewHolder=el('div','','lg-preview-wrap');
-    glassBox.append(previewHolder);
-    requestAnimationFrame(()=>window.NegativeLiquidGlass?.mountPreview(previewHolder));
+    glassSlider(tr('Köşe yuvarlaklığı','Corner roundness'),'glassRadius',0,24,' px');
     const resetRow=el('div','','glass-row');
     btn(tr('Varsayılan cam ayarları','Reset glass settings'),()=>{
         cfg.glassOpacity=12;cfg.glassBackdrop='acrylic';cfg.glassBorder=14;cfg.glassRadius=14;cfg.glassTint='theme';
@@ -518,6 +525,7 @@ function browserSettings() {
     glassBox.append(resetRow);
     glassWrap.append(glassHead,glassBox);
     body.append(glassWrap);
+    }
     const themeWrap=el('div','','line theme-section');
     const themeHead=el('div','','theme-section-head');
     themeHead.append(el('strong',tr('Renk temaları','Color themes')),el('small',tr('Renk paleti ve görünüm seçin','Choose a color palette and look')));
@@ -554,25 +562,8 @@ function browserSettings() {
     themeWrap.append(themeHead,themeGrid);
     body.append(themeWrap);
     choice(tr('Performans modu','Performance mode'),'power',modes.map(([value,a,b])=>[value,tr(a,b)]));
-    function modeHint(){
-        const mode=modes.find(item=>item[0]===cfg.power)||modes[1];
-        return tr(mode[3],mode[4]);
-    }
-    const hint=line(modeHint());
-    const picker=hint.previousElementSibling?.querySelector('select');
-    picker?.addEventListener('change',()=>{hint.textContent=modeHint();});
-    choice(tr('Bellek ölçümü aralığı','Memory sample interval'),'samplePeriod',[[10,tr('10 saniye','10 seconds')],[30,tr('30 saniye','30 seconds')],[60,tr('60 saniye','60 seconds')]],Number);
-    btn(tr('RAM’i şimdi ölç','Measure memory now'),()=>{send('samplememory');show(names[4]);});
-    choice(tr('Sekmeleri otomatik uyut','Automatically sleep tabs'),'sleepDelay',[[30,tr('30 saniye','30 seconds')],[60,tr('1 dakika','1 minute')],[180,tr('3 dakika','3 minutes')],[300,tr('5 dakika','5 minutes')],[600,tr('10 dakika','10 minutes')],[0,tr('Asla','Never')]],Number);
-    choice(tr('Açık sekme eşiği'),'tabLimit',[[0,tr('Kapalı')],[5,'5'],[10,'10'],[20,'20'],[30,'30'],[50,'50']],Number);
-    line(tr('Eşik aşılırsa eski arka plan sekmeleri uyutulur.'));
-    toggle(tr('Reklam engelleyici'),'blockAds');
-    toggle(tr('İzleyici engelleyici'),'blockTrackers');
-    line(tr('Yaygın üçüncü taraf reklam ve izleyici alan adlarını engeller.'));
-    toggle(tr('Ekran dışı görselleri ertele'),'lazyImages');
-    toggle(tr('Adres yazarken HTTPS ön bağlantısı'),'preconnect');
-    line(tr('Ön bağlantı, yazıp henüz açmadığınız alan adlarına bağlanabilir.'));
-    choice(tr('Bellek baskısı eşiği','Memory pressure threshold'),'ramLimit',[[0,'512 MiB'],[1,'1 GiB'],[2,'1.5 GiB'],[3,'3 GiB']],Number);
+    toggle(tr('Reklam engelleyici','Ad blocker'),'blockAds');
+    toggle(tr('İzleyici engelleyici','Tracker blocker'),'blockTrackers');
     const importWrap=el('div','','line theme-section');
     const importHead=el('div','','theme-section-head');
     importHead.append(el('strong',tr('Diğer tarayıcılardan veri aktar','Import data from other browsers')),el('small',tr('Yer işaretleri, geçmiş, eklentiler, hesap bilgisi ve şifreler','Bookmarks, history, extensions, account info, and passwords')));
@@ -632,6 +623,12 @@ function applySettings() { syncBraveState();
     document.body.classList.toggle('no-bookmarks',!cfg.bookmarksBar);
     document.body.classList.toggle('silent',!cfg.motion);
     document.body.classList.toggle('wc-right',cfg.winControlsSide==='right');
+    const curLayout=cfg.uiLayout==='phi'?'phi':'classic';
+    document.body.dataset.layout=curLayout;
+    send('layout '+curLayout);
+    send('enginehome '+Number(!!cfg.engineHomePage));
+    send('engine '+(cfg.browserEngine||'chromium'));
+    if(window.__negLayoutSync)window.__negLayoutSync(curLayout,cfg.language||'tr');
     $('#bookmarks').hidden=!cfg.bookmarksBar;
     $('#ramButton').hidden=!cfg.memoryBadge;
     for(const [id,key] of [['homeButton','showHomeButton'],['downloadsButton','showDownloadsButton'],['extensionsButton','showExtensionsButton'],['statisticsButton','showStatisticsButton']]){
@@ -646,6 +643,19 @@ function applySettings() { syncBraveState();
     send('ramlimit '+cfg.ramLimit);
     send('tablimit '+cfg.tabLimit);
     send('speedoptions '+(Number(cfg.blockAds)+2*Number(cfg.blockTrackers))+' '+Number(cfg.lazyImages)+' '+Number(cfg.preconnect));
+    send('turbo '+Number(!!cfg.turboMode)+' '+Number(!!cfg.turboHighCpu)+' '+Number(!!cfg.turboHoverPrefetch)+' '+Number(!!cfg.turboNoPageAnim)+' '+Number(!!cfg.turboBlockFonts));
+    document.body.classList.toggle('turbo-on',!!cfg.turboMode);
+    const tbBtn=$('#turboButton');
+    if(tbBtn){
+        tbBtn.classList.toggle('on',!!cfg.turboMode);
+        tbBtn.title=tr('Turbo Mod (Maksimum Hız)','Turbo Mode (Maximum Speed)')+(cfg.turboMode?' · ON':'');
+        tbBtn.onclick=()=>{
+            cfg.turboMode=!cfg.turboMode;
+            if(cfg.turboMode){cfg.power='speed';cfg.blockAds=true;cfg.blockTrackers=true;cfg.preconnect=true;cfg.lazyImages=true;cfg.motion=false;}
+            applySettings();save();if(!center.hidden)render();
+            toast(cfg.turboMode?('⚡ '+tr('Turbo Mod Açık','Turbo Mode Enabled')):tr('Turbo Mod Kapalı','Turbo Mode Disabled'));
+        };
+    }
     send('sampleperiod '+cfg.samplePeriod);
     send('background '+Number(cfg.backgroundJobs));
     send('password-autosave '+Number(cfg.passwordAutosave&&!cfg.privateWindow));
@@ -721,6 +731,14 @@ function paintStats(value){
 function applyLanguage(){
     const t=language();
     document.documentElement.lang=cfg.language;
+    const dateEl=$('.date');
+    if(dateEl)try{dateEl.textContent=new Intl.DateTimeFormat(cfg.language,{weekday:'long',month:'long',day:'numeric'}).format(new Date());}catch{}
+    const shBtn=$('#shieldsButton');
+    if(shBtn){shBtn.title=tr('NEGATIVE Kalkanlar','NEGATIVE Shields');shBtn.setAttribute('aria-label',shBtn.title);}
+    for(const [id,lbl] of [['winClose','Kapat'],['winMin','Küçült'],['winMax','Ekranı kapla']]){
+        const b=document.getElementById(id);if(b){b.title=tr(lbl);b.setAttribute('aria-label',b.title);}
+    }
+    if(window.__negLayoutSync)window.__negLayoutSync(cfg.uiLayout||'classic',cfg.language||'tr');
     address.placeholder=t.search;
     $('#homeButton').title=tr('Ana sayfa','Home');$('#homeButton').setAttribute('aria-label',tr('Ana sayfa','Home'));
     homeSearch.placeholder=t.web;
@@ -965,6 +983,8 @@ function welcome(first){
     for(const [locale,label] of Object.entries(I18n.languages))select.add(new Option(label,locale));
     select.value=cfg.language;
     const styleSel=el('select');
+    const layoutSel=el('select');
+    const engineSel=el('select');
     const powerSel=el('select');
     const adBlock=el('input'),shortcut=el('input'),defaultBrowser=el('input');
     adBlock.type=shortcut.type=defaultBrowser.type='checkbox';
@@ -978,11 +998,19 @@ function welcome(first){
         styleSel.replaceChildren();
         for(const [val,a,b] of UI_STYLES)styleSel.add(new Option(L(a,b),val));
         styleSel.value=cfg.uiStyle;
+        layoutSel.replaceChildren();
+        for(const [val,a,b] of [['classic','Klasik','Classic'],['phi','Basic','Basic']])layoutSel.add(new Option(L(a,b),val));
+        layoutSel.value=cfg.uiLayout==='phi'?'phi':'classic';
+        engineSel.replaceChildren();
+        for(const [val,lbl] of [['google','Google'],['bing','Bing'],['duckduckgo','DuckDuckGo'],['brave','Brave'],['yandex','Yandex'],['startpage','Startpage'],['yahoo','Yahoo']])engineSel.add(new Option(lbl,val));
+        engineSel.value=cfg.searchEngine||'google';
         powerSel.replaceChildren();
         for(const [val,a,b] of modes)powerSel.add(new Option(L(a,b),val));
         powerSel.value=cfg.power;
 
         const langRow=el('label',t.lang);langRow.append(select);
+        const layoutRow=el('label',L('Arayüz düzeni','Interface layout'));layoutRow.append(layoutSel);
+        const engineRow=el('label',L('Arama motoru','Search engine'));engineRow.append(engineSel);
         const styleRow=el('label',L('Arayüz stili','Interface style'));styleRow.append(styleSel);
         const powerRow=el('label',L('Performans modu','Performance mode'));powerRow.append(powerSel);
 
@@ -1013,6 +1041,8 @@ function welcome(first){
         const finish=(openImport)=>{
             cfg.language=select.value;
             cfg.uiStyle=styleSel.value;
+            cfg.uiLayout=layoutSel.value;
+            cfg.searchEngine=engineSel.value;
             cfg.power=powerSel.value;
             cfg.blockAds=adBlock.checked;
             cfg.blockTrackers=adBlock.checked;
@@ -1029,9 +1059,9 @@ function welcome(first){
         if(!first){const cl=btn(t.close,()=>box.close(),actionsRow);cl.className='w-sec';}
 
         box.replaceChildren(
-            el('h2',BRAND+' 1.0.0 Beta · '+t.welcome),
+            (()=>{const d=el('div','','w-head');const dots=el('div','','w-dots');dots.innerHTML='<i class="r"></i><i class="y"></i><i class="g"></i>';const left=el('div','','w-head-l');left.append(dots,el('h2',BRAND+' · '+t.welcome));d.append(left,el('span','v1.5.0 · 100% Rust','w-ver'));return d})(),
             el('p',L('Başlamadan önce dil, görünüm, tema ve performans tercihlerini seç.','Choose your language, appearance, theme, and performance preferences before starting.')),
-            langRow,styleRow,swWrap,powerRow,adRow,desktop,system,actionsRow
+            (()=>{const g=el('div','','w-grid');g.append(langRow,layoutRow,engineRow,styleRow);return g})(),swWrap,powerRow,(()=>{const c=el('div','','w-checks');c.append(adRow,desktop,system);return c})(),actionsRow
         );
     }
     select.onchange=()=>{paint();select.focus()};
@@ -1170,6 +1200,22 @@ function handleExtensionMessage(data){
     }
     if(data==='extpopup-manage'){
         show(names[11]);
+        return true;
+    }
+    if(data.startsWith('ext-auto-pin:')){
+        const id=data.slice(13).trim();
+        if(id){
+            cfg.hiddenExtensions=cfg.hiddenExtensions.filter(h=>h!==id);
+            if(!cfg.pins.includes(id))cfg.pins=[...cfg.pins,id].slice(0,30);
+            save();updatePinnedExtensions();syncExtensionPopup();
+        }
+        return true;
+    }
+    if(data.startsWith('ext-theme:')){
+        const raw=data.slice(10).trim();
+        if(raw==='clear'||!raw){window.__extTheme=null;}
+        else{try{window.__extTheme=JSON.parse(raw);}catch{window.__extTheme=null;}}
+        applyTheme();
         return true;
     }
     if(data.startsWith('extpopup-pin:')){
@@ -2070,7 +2116,9 @@ nav form.addr:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color
 .eng-switch.eng-home svg{width:17px;height:17px}
 .eng-caret{font-style:normal;font-size:9px;line-height:1;opacity:.68;color:var(--ink);transition:transform .16s}
 .eng-switch.open .eng-caret{transform:rotate(180deg);opacity:1}
-.eng-picker{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:9px;background:color-mix(in srgb,var(--toolbar) 92%,var(--entry));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));box-shadow:0 4px 14px rgba(0,0,0,.22);flex:0 1 auto;max-width:70%;overflow-x:auto;scrollbar-width:none;animation:enter .14s ease}
+.eng-picker{position:absolute;inset:2px 4px 2px 44px;z-index:30;display:flex;align-items:center;gap:4px;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--entry) 98%,var(--toolbar));border:1px solid color-mix(in srgb,var(--accent) 45%,var(--border));box-shadow:0 4px 16px rgba(0,0,0,.28);overflow-x:auto;scrollbar-width:none;animation:enter .14s ease}
+.hero{overflow:visible!important}
+.eng-picker.eng-picker-home{inset:auto;top:calc(100% + 8px);left:0;width:min(100%,480px);display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--surface) 98%,#0c0c12);border:1px solid color-mix(in srgb,var(--accent) 42%,var(--border));box-shadow:0 18px 46px rgba(0,0,0,.52);backdrop-filter:blur(18px);overflow:visible;z-index:80}
 body.wc-right #winControls{order:99;margin-left:auto;flex-direction:row-reverse}
 .eng-picker[hidden]{display:none!important}
 .eng-opt{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;cursor:pointer;font-size:11.5px;color:var(--muted);user-select:none;white-space:nowrap;transition:background .14s,color .14s}
@@ -2085,6 +2133,260 @@ body.wc-right #winControls{order:99;margin-left:auto;flex-direction:row-reverse}
 .links button:hover{transform:translateY(-1.5px);box-shadow:0 6px 18px rgba(0,0,0,.14)}
 .links button:active,.toolshelf button:active{transform:scale(.98)}
 #saveSite{font-size:11.5px;height:24px;padding:0 9px;border-radius:7px}
+#turboButton.on{color:#fbbf24!important;background:rgba(251,191,36,.16)!important;box-shadow:0 0 0 1px rgba(251,191,36,.42)}
+#turboButton.on svg{fill:#fbbf24;stroke:#fbbf24}
+body.turbo-on *{transition-duration:0.001ms!important;animation-duration:0.001ms!important}
+.turbo-card{border-color:color-mix(in srgb,#fbbf24 38%,var(--border))!important}
+/* Modern Glass First-Run Setup Screen (#welcome) */
+#welcome{
+ background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 55%),radial-gradient(ellipse at 92% 100%,rgba(56,189,248,.16),transparent 55%),linear-gradient(155deg,color-mix(in srgb,var(--surface) 97%,#121420),color-mix(in srgb,var(--canvas) 98%,#090b12))!important;
+ border:1px solid color-mix(in srgb,var(--accent) 36%,var(--border))!important;
+ border-radius:28px!important;
+ width:min(620px,94vw)!important;
+ padding:26px 30px!important;
+ box-shadow:0 36px 110px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.16)!important;
+ animation:wSpring .4s cubic-bezier(.16,1,.3,1) both!important
+}
+@keyframes wSpring{from{opacity:0;transform:scale(.93) translateY(14px)}to{opacity:1;transform:none}}
+#welcome .w-head-l{display:flex;align-items:center;gap:12px}
+#welcome .w-dots{display:flex;gap:7px}
+#welcome .w-dots i{width:12px;height:12px;border-radius:50%;display:block;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+#welcome .w-dots i.r{background:#FF5F56}#welcome .w-dots i.y{background:#FFBD2E}#welcome .w-dots i.g{background:#27C93F}
+#welcome::backdrop{background:rgba(5,7,14,.76)!important;backdrop-filter:blur(16px) saturate(145%)!important}
+#welcome .w-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;flex-wrap:wrap}
+#welcome h2{font-size:23px!important;font-weight:780;letter-spacing:-.025em;margin:0!important}
+#welcome .w-ver{font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent);letter-spacing:.04em}
+#welcome p{font-size:13.2px!important;line-height:1.5;margin:0 0 16px!important}
+#welcome .w-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+@media(max-width:560px){#welcome .w-grid{grid-template-columns:1fr}}
+#welcome .w-grid label{flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--entry) 80%,transparent);border:1px solid color-mix(in srgb,var(--border) 68%,transparent);margin:0!important;font-size:12px;color:var(--muted)}
+#welcome .w-grid select{width:100%;padding:8px 10px!important;border-radius:10px!important;font-size:13px;font-weight:550;color:var(--ink)}
+#welcome>label:not(.chk){padding:10px 13px;border-radius:14px;background:color-mix(in srgb,var(--entry) 80%,transparent);border:1px solid color-mix(in srgb,var(--border) 68%,transparent);margin:8px 0!important}
+#welcome .w-swatches{gap:7px!important;margin:10px 0 14px!important}
+#welcome .w-sw{padding:7px 12px!important;border-radius:999px!important;font-weight:560;transition:transform .14s,border-color .14s,background .14s}
+#welcome .w-sw:hover{transform:translateY(-1px);border-color:var(--accent)!important}
+#welcome .w-sw.on{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 28%,transparent)}
+#welcome .w-checks{display:grid;gap:6px;margin-top:10px;padding:10px 13px;border-radius:14px;background:color-mix(in srgb,var(--entry) 56%,transparent);border:1px solid color-mix(in srgb,var(--border) 50%,transparent)}
+#welcome .w-checks label.chk{margin:2px 0!important;font-size:13px}
+#welcome .w-actions{margin-top:18px!important;gap:10px!important}
+#welcome button.w-primary{flex:1;padding:13px 22px!important;border-radius:14px!important;font-size:14.5px;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#38bdf8))!important;box-shadow:0 10px 28px color-mix(in srgb,var(--accent) 36%,transparent);transition:transform .15s,filter .15s}
+#welcome button.w-primary:hover{transform:translateY(-1.5px);filter:brightness(1.08)}
+#welcome button.w-sec{padding:13px 16px!important;border-radius:14px!important}
+
+/* === Multi-Layout UI Engine (Classic, Phi/Basic, Stedding, Hyperspace 3D, Nebula, Void 3D Enhanced) === */
+#phiTopRow,#phiSpaces,#phiPinned,.phi-divider,#phiFooter,#phiExpandBtn,#steddingNavSlot,#nebulaTabsBtn,#voidHUD,#voidCanvas,#voidTooltip,#nebulaDrawer{display:none}
+body:not([data-layout=classic]){overflow:hidden;background:var(--chrome)!important}
+
+/* Shared Sidebar Architecture (Phi, Stedding, Hyperspace) */
+body[data-layout=phi] header,
+body[data-layout=stedding] header,
+body[data-layout=hyperspace] header{
+ position:fixed!important;left:0;top:0;bottom:0;height:100vh!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ padding:10px!important;gap:8px!important;border-bottom:0!important;
+ border-right:1px solid color-mix(in srgb,var(--border) 55%,transparent)!important;
+ z-index:4;transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s
+}
+body[data-layout=phi] header{width:248px!important}
+body[data-layout=stedding] header{width:264px!important;background:var(--sted-bg,var(--chrome))!important}
+body[data-layout=hyperspace] header{width:236px!important;perspective:820px;background:linear-gradient(180deg,color-mix(in srgb,var(--chrome) 92%,#080c18),color-mix(in srgb,var(--canvas) 94%,#050812))!important}
+body.phi-collapsed header,body.focus[data-layout=phi] header,body.focus[data-layout=stedding] header,body.focus[data-layout=hyperspace] header{transform:translateX(-100%);opacity:0;pointer-events:none}
+
+body[data-layout=phi] #phiTopRow,body[data-layout=stedding] #phiTopRow,body[data-layout=hyperspace] #phiTopRow{display:flex;align-items:center;justify-content:space-between;gap:6px;height:28px;flex:none;padding:0 2px}
+#phiTopRow #winControls{margin-right:0;padding:0}
+body.wc-right #phiTopRow{flex-direction:row-reverse}
+body.wc-right #phiTopRow #winControls{order:0;margin-left:0}
+.phi-top-actions{display:flex;align-items:center;gap:4px}
+.phi-icon-btn{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted);padding:0;transition:background .14s,color .14s}
+.phi-icon-btn:hover{background:var(--hover);color:var(--ink)}
+.phi-icon-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+body[data-layout=phi] #phiSpaces,body[data-layout=stedding] #phiSpaces{display:flex;align-items:center;gap:4px;padding:3px;border-radius:11px;background:color-mix(in srgb,var(--entry) 70%,transparent);border:1px solid color-mix(in srgb,var(--border) 60%,transparent);flex:none}
+#phiSpaces button{flex:1;height:26px;border-radius:8px;display:inline-grid;place-items:center;color:var(--muted);padding:0;transition:background .14s,color .14s}
+#phiSpaces button svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#phiSpaces button:hover{color:var(--ink);background:var(--hover)}
+#phiSpaces button.active{background:var(--tab-active);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+
+body[data-layout=phi] #phiPinned,body[data-layout=stedding] #phiPinned{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+#phiPinned button{display:flex;align-items:center;gap:7px;height:36px;padding:0 10px;border-radius:10px;background:color-mix(in srgb,var(--entry) 82%,transparent);border:1px solid color-mix(in srgb,var(--border) 55%,transparent);color:var(--ink);font-size:12px;font-weight:520;overflow:hidden;transition:background .15s,border-color .15s,transform .14s}
+#phiPinned button:hover{background:var(--tab-active);border-color:color-mix(in srgb,var(--accent) 45%,var(--border));transform:translateY(-1px)}
+#phiPinned button img{width:15px;height:15px;border-radius:4px;flex:none;object-fit:contain}
+#phiPinned button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+body[data-layout=phi] .phi-divider,body[data-layout=stedding] .phi-divider,body[data-layout=hyperspace] .phi-divider{display:block;height:1px;background:color-mix(in srgb,var(--border) 60%,transparent);margin:2px;flex:none}
+
+body[data-layout=phi] #tabs,body[data-layout=stedding] #tabs,body[data-layout=hyperspace] #tabs{display:flex!important;flex-direction:column!important;gap:4px!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:2px}
+body[data-layout=phi] #tabs .tab,body[data-layout=stedding] #tabs .tab,body[data-layout=hyperspace] #tabs .tab{width:100%!important;min-width:0!important;max-width:none!important;height:34px!important;flex:none!important;padding:0 8px 0 10px!important;border-radius:10px!important;gap:9px!important;font-size:12.5px;color:var(--muted);border:1px solid transparent}
+body[data-layout=phi] #tabs .tab.active,body[data-layout=stedding] #tabs .tab.active{background:var(--tab-active)!important;color:var(--ink)!important;border-color:color-mix(in srgb,var(--border) 70%,transparent);box-shadow:0 2px 8px rgba(0,0,0,.16)}
+body[data-layout=phi] #tabs .tab span,body[data-layout=stedding] #tabs .tab span,body[data-layout=hyperspace] #tabs .tab span{flex:1;min-width:0;text-align:left}
+
+/* Hyperspace 3D Tilted Perspective Tab Cards */
+body[data-layout=hyperspace] #tabs .tab{
+ height:42px!important;border-radius:12px!important;
+ background:linear-gradient(135deg,color-mix(in srgb,var(--entry) 82%,transparent),color-mix(in srgb,var(--surface) 60%,transparent))!important;
+ border:1px solid color-mix(in srgb,var(--accent) 22%,var(--border))!important;
+ transform:rotateY(10deg) translateZ(0);transform-origin:left center;
+ box-shadow:-4px 6px 16px rgba(0,0,0,.28);
+ transition:transform .2s cubic-bezier(.22,1,.36,1),border-color .18s,box-shadow .18s
+}
+body[data-layout=hyperspace] #tabs .tab:hover{transform:rotateY(3deg) translateX(4px) scale(1.02);border-color:color-mix(in srgb,var(--accent) 55%,var(--border))!important;color:var(--ink)}
+body[data-layout=hyperspace] #tabs .tab.active{transform:rotateY(0deg) translateX(6px) scale(1.03);border-color:var(--accent)!important;color:var(--ink)!important;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 26%,rgba(0,0,0,.38))}
+
+body[data-layout=phi] #add,body[data-layout=stedding] #add,body[data-layout=hyperspace] #add{width:100%!important;height:34px!important;flex:none!important;justify-content:flex-start!important;gap:9px!important;padding:0 10px!important;border-radius:10px!important;font-size:12.5px!important;font-weight:500;color:var(--muted)!important;border:1px dashed color-mix(in srgb,var(--border) 75%,transparent)!important}
+body[data-layout=phi] #add:hover,body[data-layout=stedding] #add:hover,body[data-layout=hyperspace] #add:hover{transform:none!important;color:var(--ink)!important;border-style:solid!important;border-color:color-mix(in srgb,var(--accent) 50%,var(--border))!important}
+body[data-layout=phi] #add::after,body[data-layout=stedding] #add::after,body[data-layout=hyperspace] #add::after{content:attr(data-label);font-size:12.5px}
+
+body[data-layout=phi] #phiFooter,body[data-layout=stedding] #phiFooter,body[data-layout=hyperspace] #phiFooter{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--border) 50%,transparent);flex:none}
+.phi-brand-pill{font-size:10.5px;font-weight:700;letter-spacing:.12em;color:var(--muted);padding-left:4px;user-select:none}
+
+/* Phi & Hyperspace Top Nav */
+body[data-layout=phi] nav{position:fixed!important;top:0;left:248px;right:0;height:54px!important;padding:0 10px 0 8px!important;gap:5px!important;background:var(--chrome)!important;border-bottom:0!important;z-index:3}
+body[data-layout=hyperspace] nav{position:fixed!important;top:0;left:236px;right:0;height:50px!important;padding:0 10px 0 8px!important;gap:5px!important;background:transparent!important;border-bottom:0!important;z-index:3}
+body.phi-collapsed[data-layout=phi] nav,body.phi-collapsed[data-layout=hyperspace] nav{left:0!important}
+body.phi-collapsed[data-layout=phi] #phiExpandBtn,body.phi-collapsed[data-layout=hyperspace] #phiExpandBtn,body.phi-collapsed[data-layout=stedding] #phiExpandBtn{display:inline-grid!important}
+
+/* Stedding (Arc-Style): URL Bar & Compact Nav Docked Inside Left Sidebar, ZERO Top Chrome! */
+body[data-layout=stedding] nav{
+ position:fixed!important;left:10px;top:44px;width:244px;height:auto!important;
+ flex-wrap:wrap;padding:0!important;gap:4px!important;background:transparent!important;border:0!important;z-index:5
+}
+body[data-layout=stedding] nav form.addr{order:-1;flex:1 0 100%!important;height:34px!important;border-radius:10px!important;margin-bottom:2px}
+body[data-layout=stedding] nav>button{width:29px!important;height:29px!important}
+body[data-layout=stedding] nav #ramButton{display:none!important}
+body[data-layout=stedding] #phiSpaces{margin-top:78px}
+body.phi-collapsed[data-layout=stedding] nav{left:8px;top:8px;width:auto;background:var(--surface)!important;padding:4px 6px!important;border-radius:12px;border:1px solid var(--border)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+body.phi-collapsed[data-layout=stedding] nav form.addr{flex:0 1 280px!important;margin-bottom:0}
+
+/* Right Framed Content Islands */
+body[data-layout=phi] main,body[data-layout=phi] #center{position:fixed!important;top:54px!important;left:254px!important;right:6px!important;bottom:6px!important;height:auto!important;border-radius:14px!important;border:1px solid color-mix(in srgb,var(--border) 75%,transparent)!important}
+body[data-layout=phi]:not(.no-bookmarks) main,body[data-layout=phi]:not(.no-bookmarks) #center{top:82px!important}
+body[data-layout=phi] #bookmarks{position:fixed!important;top:54px;left:248px;right:0;height:28px!important;background:var(--chrome)!important;border:0!important;z-index:3}
+body.phi-collapsed[data-layout=phi] main,body.phi-collapsed[data-layout=phi] #center{left:6px!important}
+body.phi-collapsed[data-layout=phi] #bookmarks{left:0!important}
+</style>
+<script>
+(()=>{
+ const h=document.querySelector('header'),n=document.querySelector('nav'),m=document.querySelector('main');
+ if(!h||!n||!m||document.getElementById('phiTopRow'))return;
+
+ // 1. Sidebar Chrome Elements (used in Phi, Stedding, Hyperspace)
+ const topRow=document.createElement('div');topRow.id='phiTopRow';
+ const topActions=document.createElement('div');topActions.className='phi-top-actions';
+ const searchBtn=document.createElement('button');searchBtn.id='phiSearchTabs';searchBtn.className='phi-icon-btn';
+ searchBtn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+ searchBtn.onclick=()=>{const a=document.getElementById('address');if(a){a.focus();a.select();}};
+ const toggleBtn=document.createElement('button');toggleBtn.id='phiSidebarToggle';toggleBtn.className='phi-icon-btn';
+ toggleBtn.innerHTML='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
+ const expandBtn=document.createElement('button');expandBtn.id='phiExpandBtn';expandBtn.className='phi-icon-btn';
+ expandBtn.innerHTML='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
+ n.prepend(expandBtn);
+
+ let sidebarOpen=true;
+ function setSidebar(open){
+  sidebarOpen=open;
+  document.body.classList.toggle('phi-collapsed',!open);
+  chrome.webview.postMessage('sidebar '+(open?'1':'0'));
+ }
+ toggleBtn.onclick=()=>setSidebar(!sidebarOpen);
+ expandBtn.onclick=()=>setSidebar(true);
+ topActions.append(searchBtn,toggleBtn);
+ topRow.append(topActions);
+
+ // Spaces Strip (with Stedding Arc-style color tinting!)
+ const spaces=document.createElement('div');spaces.id='phiSpaces';
+ const spaceDefs=[
+  ['Genel','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',null,'#1C2B33'],
+  ['Çalışma','<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>','github.com','#162538'],
+  ['Medya','<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>','youtube.com','#2B2118'],
+  ['Ayarlar','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3"/></svg>','settings','#26192C']
+ ];
+ spaceDefs.forEach(([label,svg,action,tint],idx)=>{
+  const b=document.createElement('button');b.title=label;b.innerHTML=svg;
+  if(idx===0)b.classList.add('active');
+  b.onclick=()=>{
+   spaces.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+   b.classList.add('active');
+   document.documentElement.style.setProperty('--sted-bg',tint);
+   if(action==='settings')chrome.webview.postMessage('settings-tab');
+   else if(action)chrome.webview.postMessage('go '+action);
+  };
+  spaces.append(b);
+ });
+
+ // 2-Column Pinned Grid
+ const pinned=document.createElement('div');pinned.id='phiPinned';
+ for(const [name,site] of [['Google','google.com'],['YouTube','youtube.com'],['GitHub','github.com'],['Wikipedia','wikipedia.org']]){
+  const b=document.createElement('button');b.title=name;
+  const img=document.createElement('img');img.referrerPolicy='no-referrer';
+  img.src='https://www.google.com/s2/favicons?sz=32&domain='+encodeURIComponent(site);
+  const sp=document.createElement('span');sp.textContent=name;
+  b.append(img,sp);b.onclick=()=>chrome.webview.postMessage('go '+site);
+  pinned.append(b);
+ }
+ const div1=document.createElement('div');div1.className='phi-divider';
+ const footer=document.createElement('div');footer.id='phiFooter';
+ const brand=document.createElement('span');brand.className='phi-brand-pill';brand.textContent='NEGATIVE';
+ const cfgBtn=document.createElement('button');cfgBtn.className='phi-icon-btn';
+ cfgBtn.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3"/></svg>';
+ cfgBtn.onclick=()=>chrome.webview.postMessage('settings-tab');
+ footer.append(brand,cfgBtn);
+ h.prepend(topRow,spaces,pinned,div1);
+ h.append(footer);
+
+ // 2. Nebula & Void Spatial Tab Pill + Drawer
+ const nebulaBtn=document.createElement('button');nebulaBtn.id='nebulaTabsBtn';nebulaBtn.textContent='Tabs (1)';
+ const settingsBtn=document.getElementById('settings');
+ if(settingsBtn)n.insertBefore(nebulaBtn,settingsBtn);else n.append(nebulaBtn);
+ const drawer=document.createElement('div');drawer.id='nebulaDrawer';
+ document.body.append(drawer);
+ function renderDrawer(){
+  const loc=document.documentElement.lang||'tr';
+  const list=[...document.querySelectorAll('#tabs .tab')];
+  nebulaBtn.textContent=(loc==='ru'?'Вкладки':loc==='en'?'Tabs':'Sekmeler')+' ('+list.length+')';
+  if(!drawer.classList.contains('open'))return;
+  drawer.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong>'+(loc==='ru'?'Открытые вкладки':loc==='en'?'Open Tabs':'Açık Sekmeler')+'</strong><div style="display:flex;gap:8px"><button id="nebNewTab" style="padding:6px 12px;border:1px solid var(--border)">+ '+(loc==='ru'?'Новая вкладка':loc==='en'?'New tab':'Yeni sekme')+'</button><button id="nebClose" style="padding:6px 12px;border:1px solid var(--border)">×</button></div></div><div class="nebula-grid"></div>';
+  drawer.querySelector('#nebNewTab').onclick=()=>{drawer.classList.remove('open');chrome.webview.postMessage('new');};
+  drawer.querySelector('#nebClose').onclick=()=>drawer.classList.remove('open');
+  const grid=drawer.querySelector('.nebula-grid');
+  list.forEach(tb=>{
+   const id=tb.id.slice(1);
+   const c=document.createElement('button');c.className='nebula-card'+(tb.classList.contains('active')?' active':'');
+   const sp=document.createElement('span');sp.style.cssText='flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';sp.textContent=tb.querySelector('span')?.textContent||'Tab';
+   const x=document.createElement('b');x.textContent='×';x.style.cssText='padding:2px 6px;border-radius:6px';
+   c.append(sp,x);
+   c.onclick=e=>{if(e.target===x){chrome.webview.postMessage('close '+id);setTimeout(renderDrawer,120);}else{drawer.classList.remove('open');chrome.webview.postMessage('select '+id);}};
+   grid.append(c);
+  });
+ }
+ nebulaBtn.onclick=()=>{drawer.classList.toggle('open');renderDrawer();};
+ new MutationObserver(()=>renderDrawer()).observe(document.getElementById('tabs'),{childList:true,subtree:true,attributes:true});
+
+ // Allow dragging window from top nav empty area in Basic layout
+ n.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.detail>1||document.body.dataset.layout==='classic')return;
+  if(e.target.closest('button,input,select,form,.eng-switch,.eng-picker'))return;
+  chrome.webview.postMessage('win-drag');
+ });
+ n.addEventListener('dblclick',e=>{
+  if(document.body.dataset.layout==='classic')return;
+  if(e.target.closest('button,input,select,form,.eng-switch,.eng-picker'))return;
+  chrome.webview.postMessage('win-max');
+ });
+
+ // Sync DOM placement & localized labels whenever layout or language changes
+ window.__negLayoutSync=(layout,loc)=>{
+  const wc=document.getElementById('winControls');
+  const addBtn=document.getElementById('add');
+  if(addBtn)addBtn.dataset.label=loc==='ru'?'Новая вкладка':loc==='en'?'New tab':'Yeni sekme';
+  if(wc){
+   if(layout==='phi')topRow.prepend(wc);
+   else h.prepend(wc);
+  }
+  brand.textContent='NEGATIVE';
+ };
+})();
+</script>
+<style>
 </style>
 
 
@@ -2174,6 +2476,58 @@ const I18n=(()=>{
         'Son oturumun sekmelerini kaydet|Save last session tabs|Сохранять вкладки последнего сеанса|Tabs der letzten Sitzung speichern|Enregistrer les onglets de la dernière session|Guardar pestañas de la última sesión|Salva le schede dell’ultima sessione',
         'Görünüm|Appearance|Внешний вид|Darstellung|Apparence|Apariencia|Aspetto',
         'Arayüz stili|Interface style|Стиль интерфейса|Oberflächenstil|Style d’interface|Estilo de interfaz|Stile interfaccia',
+        'Arayüz düzeni|Interface layout|Макет интерфейса|Oberflächenlayout|Disposition|Diseño de interfaz|Layout interfaccia',
+        'Klasik|Classic|Классический|Klassisch|Classique|Clásico|Classico',
+        'Basic|Basic|Базовый|Basis|Basique|Básico|Base',
+        '3D Uzay|3D Space|3D Космос|3D-Raum|Espace 3D|Espacio 3D|Spazio 3D',
+        'Ana sayfada arama motorunu aç (Google/DuckDuckGo vb.)|Use search engine as Home page (Google/DuckDuckGo, etc.)|Открывать поисковик на главной (Google/DuckDuckGo и др.)|Suchmaschine als Startseite nutzen|Moteur de recherche en page d’accueil|Usar buscador como página de inicio|Usa motore di ricerca come home',
+        'Turbo Mod (Maksimum Hız)|Turbo Mode (Maximum Speed)|Турбо-режим (Макс. скорость)|Turbo-Modus (Max. Tempo)|Mode Turbo (Vitesse max)|Modo Turbo (Máxima velocidad)|Modalità Turbo (Massima velocità)',
+        'Her şeyi en üst hız ayarlarına alır: yüksek CPU önceliği, bağlantı ön yükleme, anlık tepki|Maximizes speed: high CPU priority, hover prefetch, zero-delay UI, and aggressive optimizations|Включает максимум скорости: высокий приоритет ЦП, предзагрузка ссылок и мгновенный отклик|Maximiert die Geschwindigkeit: hohe CPU-Priorität, Link-Vorladen, sofortige Reaktion|Maximise la vitesse : priorité CPU élevée, préchargement au survol, réponse instantanée|Maximiza la velocidad: prioridad alta de CPU, precarga de enlaces y respuesta instantánea|Massimizza la velocità: priorità CPU alta, precaricamento link e risposta istantanea',
+        'Turbo Modu Etkinleştir|Enable Turbo Mode|Включить Турбо-режим|Turbo-Modus aktivieren|Activer le mode Turbo|Activar modo Turbo|Attiva modalità Turbo',
+        'Yüksek CPU önceliği (Windows HIGH_PRIORITY)|High CPU priority (Windows HIGH_PRIORITY)|Высокий приоритет ЦП (Windows HIGH_PRIORITY)|Hohe CPU-Priorität (Windows HIGH_PRIORITY)|Priorité CPU élevée (Windows HIGH_PRIORITY)|Prioridad alta de CPU (Windows HIGH_PRIORITY)|Priorità CPU alta (Windows HIGH_PRIORITY)',
+        'Bağlantı üzerine gelince ön yükleme (Hover Prefetch)|Prefetch links on hover (DNS + TLS + Prefetch)|Предзагрузка ссылок при наведении (Hover Prefetch)|Links beim Darüberfahren vorladen|Précharger les liens au survol|Precargar enlaces al pasar el cursor|Precarica link al passaggio del mouse',
+        'Sayfa animasyonlarını sıfırla (0ms tepki)|Disable page animations (0ms response)|Отключить анимации страниц (отклик 0 мс)|Seitenanimationen deaktivieren (0 ms)|Désactiver les animations des pages (0 ms)|Desactivar animaciones de página (0 ms)|Disattiva animazioni pagina (0 ms)',
+        'Harici web yazı tiplerini engelle (Ultra hızlı metin)|Block external web fonts (Ultra-fast text)|Блокировать внешние веб-шрифты (мгновенный текст)|Externe Web-Schriftarten blockieren|Bloquer les polices web externes|Bloquear fuentes web externas|Blocca font web esterni',
+        'Turbo Mod Açık|Turbo Mode Enabled|Турбо-режим включён|Turbo-Modus aktiv|Mode Turbo activé|Modo Turbo activado|Modalità Turbo attiva',
+        'Turbo Mod Kapalı|Turbo Mode Disabled|Турбо-режим выключен|Turbo-Modus aus|Mode Turbo désactivé|Modo Turbo desactivado|Modalità Turbo disattivata',
+        'Tarayıcı Altyapısı (Motor Seçimi)|Browser Engine (Rendering Engine)|Движок браузера (Выбор ядра)|Browser-Engine (Rendering-Engine)|Moteur du navigateur|Motor del navegador|Motore del browser',
+        'WebKit kullanılmaz. Chromium (tam eklenti + GPU), Bağımsız Chromium veya NEGATIVE Saf Rust Motoru arasında geçiş yapın.|Zero WebKit. Switch between Chromium (full extensions + GPU), Standalone Chromium folder, or NEGATIVE Pure Rust Engine.|Без WebKit. Переключайтесь между Chromium (расширения + GPU), автономным Chromium или чистым Rust-движком NEGATIVE.|Kein WebKit. Wechsel zwischen Chromium, eigenständigem Chromium oder der reinen Rust-Engine.|Sans WebKit. Basculez entre Chromium, Chromium autonome ou le moteur pur Rust NEGATIVE.|Sin WebKit. Cambia entre Chromium, Chromium independiente o el motor puro Rust NEGATIVE.|Senza WebKit. Passa da Chromium a Chromium autonomo o al motore puro Rust NEGATIVE.',
+        'Aktif altyapı|Active engine|Активный движок|Aktive Engine|Moteur actif|Motor activo|Motore attivo',
+        'Chromium (Blink + V8 · Tam Eklenti & GPU)|Chromium (Blink + V8 · Full Extensions & GPU)|Chromium (Blink + V8 · Расширения и GPU)|Chromium (Blink + V8 · Erweiterungen & GPU)|Chromium (Blink + V8 · Extensions & GPU)|Chromium (Blink + V8 · Extensiones y GPU)|Chromium (Blink + V8 · Estensioni & GPU)',
+        'Firefox / Gecko Uyumluluk Profili (Eklentiler Çalışır)|Firefox / Gecko Compatibility Profile (Extensions Work)|Профиль Firefox / Gecko (Расширения работают)|Firefox / Gecko-Kompatibilitätsprofil (Erweiterungen aktiv)|Profil Firefox / Gecko (Extensions actives)|Perfil Firefox / Gecko (Extensiones activas)|Profilo Firefox / Gecko (Estensioni attive)',
+        'Bağımsız Chromium (Taşınabilir Motor Klasörü)|Standalone Chromium (Portable Engine Folder)|Автономный Chromium (Портативная папка)|Eigenständiges Chromium (Portabler Ordner)|Chromium autonome (Dossier portable)|Chromium independiente (Carpeta portátil)|Chromium autonomo (Cartella portatile)',
+        'NEGATIVE Saf Rust Motoru (WinHTTP + Rust HTML · 0 JS)|NEGATIVE Pure Rust Engine (WinHTTP + Rust HTML · 0 JS)|Чистый Rust-движок NEGATIVE (WinHTTP + HTML · 0 JS)|NEGATIVE Reine Rust-Engine (WinHTTP + HTML · 0 JS)|Moteur Pur Rust NEGATIVE (WinHTTP + HTML · 0 JS)|Motor Puro Rust NEGATIVE (WinHTTP + HTML · 0 JS)|Motore Puro Rust NEGATIVE (WinHTTP + HTML · 0 JS)',
+        'Klasörü Kaydet|Save Folder|Сохранить папку|Ordner speichern|Enregistrer le dossier|Guardar carpeta|Salva cartella',
+        'Tarayıcı altyapısı güncellendi|Browser engine updated|Движок браузера обновлён|Browser-Engine aktualisiert|Moteur du navigateur mis à jour|Motor del navegador actualizado|Motore del browser aggiornato',
+        'Arama motoru|Search engine|Поисковая система|Suchmaschine|Moteur de recherche|Buscador|Motore di ricerca',
+        'Pencere düğmeleri konumu|Window buttons position|Положение кнопок окна|Position der Fenstertasten|Position des boutons|Posición de botones|Posizione pulsanti',
+        'Sol (macOS)|Left (macOS)|Слева (macOS)|Links (macOS)|À gauche (macOS)|Izquierda (macOS)|Sinistra (macOS)',
+        'Sağ (Windows)|Right (Windows)|Справа (Windows)|Rechts (Windows)|À droite (Windows)|Derecha (Windows)|Destra (Windows)',
+        'Otomatik (Sistem)|Auto (System)|Авто (Система)|Automatisch (System)|Auto (Système)|Auto (Sistema)|Auto (Sistema)',
+        'Güncellemeleri denetle|Check for updates|Проверить обновления|Nach Updates suchen|Vérifier les mises à jour|Buscar actualizaciones|Controlla aggiornamenti',
+        'Piksel yengeç animasyonunu izle|Replay pixel crab intro|Повторить анимацию краба|Krabben-Intro wiederholen|Rejouer l’intro crabe|Repetir intro cangrejo|Ripeti intro granchio',
+        'Ana sayfa düğmesini göster|Show Home button|Показывать кнопку «Главная»|Startseite-Schaltfläche anzeigen|Afficher le bouton Accueil|Mostrar botón Inicio|Mostra pulsante Home',
+        'İndirilenler düğmesini göster|Show Downloads button|Показывать кнопку «Загрузки»|Downloads-Schaltfläche anzeigen|Afficher Téléchargements|Mostrar botón Descargas|Mostra pulsante Download',
+        'Eklentiler düğmesini göster|Show Extensions button|Показывать кнопку «Расширения»|Erweiterungen-Schaltfläche anzeigen|Afficher Extensions|Mostrar botón Extensiones|Mostra pulsante Estensioni',
+        'İstatistikler düğmesini göster|Show Statistics button|Показывать кнопку «Статистика»|Statistik-Schaltfläche anzeigen|Afficher Statistiques|Mostrar botón Estadísticas|Mostra pulsante Statistiche',
+        'Başlamadan önce dil, görünüm, tema ve performans tercihlerini seç.|Choose your language, appearance, theme, and performance preferences before starting.|Выберите язык, интерфейс, тему и производительность перед началом работы.|Wähle Sprache, Design, Thema und Leistung vor dem Start.|Choisissez votre langue, apparence, thème et performances avant de commencer.|Elige idioma, diseño, tema y rendimiento antes de empezar.|Scegli lingua, layout, tema e prestazioni prima di iniziare.',
+        'Reklam ve izleyici engelleyiciyi aç|Enable ad & tracker blocker|Включить блокировщик рекламы и трекеров|Werbe- und Tracker-Blocker aktivieren|Activer le bloqueur de pubs et traqueurs|Activar bloqueador de anuncios|Attiva blocco annunci e tracker',
+        'Başla|Get started|Начать|Starten|Commencer|Empezar|Inizia',
+        'Diğer tarayıcılardan veri aktar|Import from other browsers|Импорт из других браузеров|Aus anderen Browsern importieren|Importer d’autres navigateurs|Importar de otros navegadores|Importa da altri browser',
+        'Tarayıcıları yeniden tara|Rescan browsers|Повторно найти браузеры|Browser neu suchen|Rescanner les navigateurs|Volver a buscar navegadores|Scansiona di nuovo i browser',
+        'Vurgu rengi|Accent color|Акцентный цвет|Akzentfarbe|Couleur d’accent|Color de acento|Colore accento',
+        'Animasyonları kapat|Disable animations|Отключить анимацию|Animationen deaktivieren|Désactiver les animations|Desactivar animaciones|Disattiva animazioni',
+        'Animasyonları aç|Enable animations|Включить анимацию|Animationen aktivieren|Activer les animations|Activar animaciones|Attiva animazioni',
+        'Başlangıç adresi|Startup URL|Стартовая страница|Startadresse|Page de démarrage|Dirección inicial|Indirizzo iniziale',
+        'Kısayol|Shortcut|Горячая клавиша|Tastenkürzel|Raccourci|Atajo|Scorciatoia',
+        'Ata|Assign|Назначить|Zuweisen|Attribuer|Asignar|Assegna',
+        'Kısayol kaydedildi|Shortcut saved|Горячая клавиша сохранена|Kürzel gespeichert|Raccourci enregistré|Atajo guardado|Scorciatoia salvata',
+        'Alt + harf|Alt + letter|Alt + буква|Alt + Buchstabe|Alt + lettre|Alt + letra|Alt + lettera',
+        'Siteyi Düzenle (Beta)|Edit Website (Beta)|Редактор сайта (Бета)|Website bearbeiten (Beta)|Éditer le site (Bêta)|Editar sitio (Beta)|Modifica sito (Beta)',
+        'NEGATIVE Kalkanlar|NEGATIVE Shields|Щиты NEGATIVE|NEGATIVE-Schutz|Boucliers NEGATIVE|Escudos NEGATIVE|Scudi NEGATIVE',
+        'Engellenen reklam ve izleyici|Blocked ads & trackers|Заблокировано рекламы и трекеров|Blockierte Werbung & Tracker|Pubs et traqueurs bloqués|Anuncios bloqueados|Annunci bloccati',
+        'Tasarruf edilen veri|Data saved|Сэкономлено трафика|Gesparte Daten|Données économisées|Datos ahorrados|Dati risparmiati',
+        'Kazanılan zaman|Time saved|Сэкономлено времени|Gesparte Zeit|Temps gagné|Tiempo ahorrado|Tempo risparmiato',
         'Klasik (Negative)|Classic (Negative)|Классический (Negative)|Klassisch (Negative)|Classique (Negative)|Clásico (Negative)|Classico (Negative)',
         'Renk temaları|Color themes|Цветовые темы|Farbdesigns|Thèmes de couleur|Temas de color|Temi colore',
         'Renk paleti ve görünüm seçin|Choose a color palette and look|Выберите цветовую палитру и стиль|Farbpalette und Stil wählen|Choisissez une palette et un style|Elige una paleta de colores y estilo|Scegli una tavolozza di colori e uno stile',

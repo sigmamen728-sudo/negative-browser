@@ -480,7 +480,7 @@ impl Browser {
  let Some(page)=page else{
  if op=="permission"{self.ui.send("notice:Site izinleri için bir sayfa açın.");return true;}
  let first=self.tools.waiting.is_empty(); self.tools.waiting.push(format!("{op} {arg}"));
- if first{let result=if let Some(env)=&self.env{web::start_page(env,hwnd,0,None)}else if self.env_pending{Ok(())}else{self.env_pending=true;web::start_environment(hwnd,&self.profile)};
+ if first{let result=if let Some(env)=&self.env{web::start_page(env,hwnd,0,None)}else if self.env_pending{Ok(())}else{self.env_pending=true;web::start_environment(hwnd,&self.profile,self.standalone_runtime.as_deref())};
  if let Err(err)=result{self.env_pending=false;self.tools.waiting.clear();self.ui.send(&format!("extstatus:Profil açılamadı: {err}"));}}return true;};
  let result=(||->windows::core::Result<()>{
  let profile=page.core.cast::<ICoreWebView2_13>()?.Profile()?;
@@ -500,6 +500,12 @@ impl Browser {
      let id=take_pwstr(id);
      crate::extension_icons::record(&install_profile,&install_folder,&id);
      crate::extension_pages::remember(&install_profile,&id,&install_folder);
+     if crate::extension_pages::has_action(&install_folder) {
+         post(hwnd,Event::ToolResult(format!("ext-auto-pin:{id}")));
+     }
+     if let Some(theme_json)=crate::extension_pages::extract_theme_from_folder(&install_folder) {
+         post(hwnd,Event::ToolResult(format!("ext-theme:{theme_json}")));
+     }
  }
  e.Name(&mut name).ok().map(|_|take_pwstr(name))
  }).unwrap_or_default();post(hwnd,Event::ToolResult(format!("extstatus:Yüklendi: {label}")));post(hwnd,Event::Command("extensions".into()));},Err(err)=>post(hwnd,Event::ToolResult(format!("extstatus:Eklenti yüklenemedi: {err}")))}Ok(())})))}
@@ -548,6 +554,8 @@ impl Browser {
      post(hwnd,Event::ToolResult(format!("extstatus:{message}")));
      post(hwnd,Event::Command("extensions".into()));Ok(())})))?;}else if target.as_ref()==Some(&id){e.Enable(!enabled.as_bool(),&webview2_com::BrowserExtensionEnableCompletedHandler::create(Box::new(move|hr|{hr?;post(hwnd,Event::Command("extensions".into()));Ok(())})))?;}
  entries.push((id,enabled.as_bool(),name));}
+ let active_theme=entries.iter().rev().find_map(|(id,en,_)|if *en{crate::extension_pages::extract_theme_json(&icon_profile,id)}else{None});
+ post(hwnd,Event::ToolResult(match active_theme{Some(j)=>format!("ext-theme:{j}"),None=>"ext-theme:clear".into()}));
  if let Some(worker)=worker{
      if let Err(error)=worker.try_send(crate::background::Job::Extensions(entries)){
          let job=match error{std::sync::mpsc::TrySendError::Full(job)|std::sync::mpsc::TrySendError::Disconnected(job)=>job};

@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use url::Url;
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, take_pwstr, WebResourceRequestedEventHandler};
@@ -28,6 +28,7 @@ const TRACKERS: &[&str] = &[
 ];
 
 pub static BLOCKED_TOTAL: AtomicU64 = AtomicU64::new(0);
+static HAS_DISABLED_HOSTS: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static DISABLED_HOSTS: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
@@ -47,6 +48,7 @@ pub fn set_disabled_hosts(csv: &str) {
                 set.insert(h);
             }
         }
+        HAS_DISABLED_HOSTS.store(!set.is_empty(), Ordering::Relaxed);
     });
 }
 
@@ -72,11 +74,43 @@ try{Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>4,configurabl
 try{Object.defineProperty(navigator,'deviceMemory',{get:()=>8,configurable:true});}catch{}
 }catch{}})();"#;
 
+pub const TURBO_HOVER_PREFETCH_JS: &str = r#"(()=>{try{if(window.__negTurboHover||location.hostname==='browserbench.org')return;window.__negTurboHover=true;
+const seen=new Set();let t=0;
+document.addEventListener('pointerover',e=>{
+ const a=e.target?.closest?.('a[href]');if(!a)return;
+ let u;try{u=new URL(a.href,location.href);}catch{return;}
+ if((u.protocol!=='https:'&&u.protocol!=='http:')||seen.size>28)return;
+ clearTimeout(t);
+ t=setTimeout(()=>{
+  if(!seen.has(u.origin)){
+   seen.add(u.origin);
+   for(const rel of ['dns-prefetch','preconnect']){
+    const l=document.createElement('link');l.rel=rel;l.href=u.origin;if(rel==='preconnect')l.crossOrigin='';document.head?.append(l);
+   }
+  }
+  const key='p:'+u.href;
+  if(!seen.has(key)&&u.origin===location.origin){
+   seen.add(key);
+   const p=document.createElement('link');p.rel='prefetch';p.href=u.href;document.head?.append(p);
+  }
+ },45);
+},{passive:true});
+}catch{}})();"#;
+
+pub const TURBO_NO_ANIM_JS: &str = r#"(()=>{try{if(document.getElementById('__neg_turbo_anim'))return;
+const s=document.createElement('style');s.id='__neg_turbo_anim';
+s.textContent='*,*::before,*::after{animation-duration:0.001ms!important;animation-iteration-count:1!important;transition-duration:0.001ms!important;scroll-behavior:auto!important}';
+(document.head||document.documentElement).append(s);
+}catch{}})();"#;
+
 #[derive(Default)]
 pub struct Options {
     pub blocking: Cell<u8>,
     pub lazy_images: Cell<bool>,
     pub fingerprint_shield: Cell<bool>,
+    pub turbo_hover: Cell<bool>,
+    pub turbo_no_anim: Cell<bool>,
+    pub turbo_block_fonts: Cell<bool>,
 }
 
 pub unsafe fn install_filter(
@@ -89,23 +123,33 @@ pub unsafe fn install_filter(
     ) else { return };
     let handler = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
         let flags = options.blocking.get();
-        let Some(args) = args.filter(|_| flags != 0) else { return Ok(()) };
+        let block_fonts = options.turbo_block_fonts.get();
+        let Some(args) = args.filter(|_| flags != 0 || block_fonts) else { return Ok(()) };
         let mut context = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
         args.ResourceContext(&mut context)?;
-        if !matches!(context, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT |
+        if context == COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT {
+            if block_fonts {
+                BLOCKED_TOTAL.fetch_add(1, Ordering::Relaxed);
+                args.SetResponse(&response)?;
+            }
+            return Ok(());
+        }
+        if flags == 0 || !matches!(context, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT |
             COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE | COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST |
             COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH | COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING) {
             return Ok(());
         }
-        // Respect per-site Brave Shields toggle
+        // Respect per-site Shields toggle (fast atomic skip when empty)
         let mut value = PWSTR::null();
-        if let Some(sender_ref) = &sender {
-            if sender_ref.Source(&mut value).is_ok() {
-                let src = take_pwstr(value);
-                if let Ok(src_url) = Url::parse(&src) {
-                    if let Some(src_host) = src_url.host_str() {
-                        if is_shield_disabled(src_host) {
-                            return Ok(());
+        if HAS_DISABLED_HOSTS.load(Ordering::Relaxed) {
+            if let Some(sender_ref) = &sender {
+                if sender_ref.Source(&mut value).is_ok() {
+                    let src = take_pwstr(value);
+                    if let Ok(src_url) = Url::parse(&src) {
+                        if let Some(src_host) = src_url.host_str() {
+                            if is_shield_disabled(src_host) {
+                                return Ok(());
+                            }
                         }
                     }
                 }

@@ -74,6 +74,130 @@ fn installed_folder(profile: &Path, id: &str) -> Option<PathBuf> {
     folder.is_absolute().then_some(folder)
 }
 
+fn find_folder(profile: &Path, id: &str) -> Option<PathBuf> {
+    if !valid_id(id) { return None; }
+    fs::read_to_string(profile.join("ExtensionSources").join(id))
+        .ok().map(PathBuf::from).filter(|path| path.is_absolute())
+        .or_else(|| installed_folder(profile, id))
+        .or_else(|| old_store_path(profile, id))
+}
+
+fn parse_manifest(folder: &Path) -> Option<JsonObject> {
+    let file = fs::File::open(folder.join("manifest.json")).ok()?;
+    let mut manifest = String::new();
+    file.take(1_048_577).read_to_string(&mut manifest).ok()?;
+    if manifest.len() > 1_048_576 { return None; }
+    JsonObject::Parse(&HSTRING::from(manifest.trim_start_matches('\u{feff}'))).ok()
+}
+
+pub fn has_action(folder: &Path) -> bool {
+    let Some(manifest) = parse_manifest(folder) else { return false };
+    manifest.HasKey(&HSTRING::from("action")).unwrap_or(false)
+        || manifest.HasKey(&HSTRING::from("browser_action")).unwrap_or(false)
+        || manifest.HasKey(&HSTRING::from("page_action")).unwrap_or(false)
+}
+
+fn css_rgb(colors: &JsonObject, key: &str) -> Option<String> {
+    let arr = colors.GetNamedArray(&HSTRING::from(key)).ok()?;
+    let len = arr.Size().ok()?;
+    if len < 3 { return None; }
+    let r = (arr.GetNumberAt(0).ok()?.round() as i32).clamp(0, 255);
+    let g = (arr.GetNumberAt(1).ok()?.round() as i32).clamp(0, 255);
+    let b = (arr.GetNumberAt(2).ok()?.round() as i32).clamp(0, 255);
+    if len >= 4 {
+        let a = arr.GetNumberAt(3).ok()?;
+        let alpha = if a > 1.0 { (a / 255.0).clamp(0.0, 1.0) } else { a.clamp(0.0, 1.0) };
+        if alpha < 0.995 {
+            return Some(format!("rgba({r},{g},{b},{alpha:.2})"));
+        }
+    }
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+fn encode_b64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let v = (b0 << 16) | (b1 << 8) | b2;
+        out.push(T[((v >> 18) & 63) as usize] as char);
+        out.push(T[((v >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { T[((v >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { T[(v & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+pub fn extract_theme_from_folder(folder: &Path) -> Option<String> {
+    let manifest = parse_manifest(folder)?;
+    let theme = manifest.GetNamedObject(&HSTRING::from("theme")).ok()?;
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    if let Ok(colors) = theme.GetNamedObject(&HSTRING::from("colors")) {
+        for (k, out_k) in [
+            ("frame", "chrome"),
+            ("toolbar", "toolbar"),
+            ("ntp_background", "canvas"),
+            ("tab_text", "ink"),
+            ("tab_background_text", "muted"),
+            ("bookmark_text", "bookmark"),
+            ("toolbar_button_icon", "accent"),
+            ("omnibox_background", "entry"),
+            ("omnibox_text", "entryInk"),
+        ] {
+            if let Some(val) = css_rgb(&colors, k) {
+                pairs.push((out_k.to_owned(), val));
+            }
+        }
+    }
+    if let Ok(images) = theme.GetNamedObject(&HSTRING::from("images")) {
+        if let Ok(rel) = images.GetNamedString(&HSTRING::from("theme_ntp_background")) {
+            let rel_s = rel.to_string();
+            let img_path = folder.join(rel_s.trim_start_matches(['/', '\\']));
+            if img_path.is_file() {
+                if let Ok(meta) = fs::metadata(&img_path) {
+                    if meta.len() > 0 && meta.len() <= 1_572_864 {
+                        if let Ok(bytes) = fs::read(&img_path) {
+                            let mime = match img_path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).as_deref() {
+                                Some("jpg" | "jpeg") => "image/jpeg",
+                                Some("webp") => "image/webp",
+                                Some("gif") => "image/gif",
+                                _ => "image/png",
+                            };
+                            pairs.push(("ntpImage".to_owned(), format!("data:{mime};base64,{}", encode_b64(&bytes))));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if pairs.is_empty() { return None; }
+    let mut json = String::from("{");
+    for (idx, (k, v)) in pairs.into_iter().enumerate() {
+        if idx > 0 { json.push(','); }
+        json.push('"');
+        json.push_str(&k);
+        json.push_str("\":\"");
+        for ch in v.chars() {
+            match ch {
+                '"' => json.push_str("\\\""),
+                '\\' => json.push_str("\\\\"),
+                '\n' | '\r' => {}
+                c => json.push(c),
+            }
+        }
+        json.push('"');
+    }
+    json.push('}');
+    Some(json)
+}
+
+pub fn extract_theme_json(profile: &Path, id: &str) -> Option<String> {
+    let folder = find_folder(profile, id)?;
+    extract_theme_from_folder(&folder)
+}
+
 fn old_store_path(profile: &Path, id: &str) -> Option<PathBuf> {
     let prefix = format!("{id}-");
     fs::read_dir(profile.join("StorePackages")).ok()?

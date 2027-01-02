@@ -2,9 +2,31 @@ use windows::{core::{w,Interface,PCWSTR,PWSTR,Result},Win32::{Foundation::{HWND,
 use webview2_com::{Microsoft::Web::WebView2::Win32::*,*};
 use crate::{post,Event};
 
-pub struct Ui {pub shared:bool,pub extension_action:crate::extension_action::ExtensionAction,pub extension_popup:crate::extension_popup::ExtensionPopup,pub env:Option<ICoreWebView2Environment>,pub focus:bool,pub bookmarks:bool,pub hwnd:HWND, pub shell_hwnd:Option<HWND>, pub shell:Option<ICoreWebView2Controller>, pub full:bool, pub editor:bool, pub chromeless:bool, pub last:String, pub backdrop_mode:u8, pub backdrop_dark:bool}
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+pub enum UiLayout {
+    #[default]
+    Classic,
+    Phi,
+}
+
+impl UiLayout {
+    pub fn from_str(s: &str) -> Self {
+        match s.trim() {
+            "phi" | "basic" => Self::Phi,
+            _ => Self::Classic,
+        }
+    }
+    pub fn popup_top(self) -> i32 {
+        match self {
+            Self::Classic => 88,
+            Self::Phi => 54,
+        }
+    }
+}
+
+pub struct Ui {pub shared:bool,pub extension_action:crate::extension_action::ExtensionAction,pub extension_popup:crate::extension_popup::ExtensionPopup,pub env:Option<ICoreWebView2Environment>,pub focus:bool,pub bookmarks:bool,pub sidebar:bool,pub layout_mode:UiLayout,pub hwnd:HWND, pub shell_hwnd:Option<HWND>, pub shell:Option<ICoreWebView2Controller>, pub full:bool, pub editor:bool, pub chromeless:bool, pub last:String, pub backdrop_mode:u8, pub backdrop_dark:bool}
 impl Ui {
- pub unsafe fn new(hwnd:HWND)->Result<Self>{Ok(Self{shared:false,extension_action:Default::default(),extension_popup:Default::default(),env:None,focus:false,bookmarks:true,hwnd,shell_hwnd:None,shell:None,full:true,editor:false,chromeless:false,last:String::new(),backdrop_mode:0,backdrop_dark:true})}
+ pub unsafe fn new(hwnd:HWND)->Result<Self>{Ok(Self{shared:false,extension_action:Default::default(),extension_popup:Default::default(),env:None,focus:false,bookmarks:true,sidebar:true,layout_mode:UiLayout::Classic,hwnd,shell_hwnd:None,shell:None,full:true,editor:false,chromeless:false,last:String::new(),backdrop_mode:0,backdrop_dark:true})}
  pub unsafe fn capture_shell_hwnd(&mut self) {
      if self.shell_hwnd.is_none() {
          if let Ok(child) = GetWindow(self.hwnd, GW_CHILD) {
@@ -47,10 +69,32 @@ impl Ui {
  rect.top += pad;
  rect.right = (rect.right - pad).max(rect.left + 1);
  rect.bottom = (rect.bottom - pad).max(rect.top + 1);
- // In fullscreen the page owns the whole window and the toolbar gets no space
- let top=if self.chromeless{rect.top}else{rect.top + ((if self.focus{42}else if self.bookmarks{122}else{90})*dpi+48)/96};
- if let Some(c)=&self.shell{let mut chrome=rect;if !self.full && !self.editor{chrome.bottom=top;self.send_shell_to_bottom();}let _=c.SetBounds(chrome);}
- rect.top=top;
+ // Dynamic 6-layout bounds (Classic, Phi/Basic, Stedding, Hyperspace 3D, Nebula, Void)
+ let (sb_px, top_px, gap_px) = if self.chromeless {
+     (0, 0, 0)
+ } else {
+     match self.layout_mode {
+         UiLayout::Classic => (0, if self.focus { 42 } else if self.bookmarks { 122 } else { 90 }, 0),
+         UiLayout::Phi => (if self.focus || !self.sidebar { 0 } else { 248 }, if self.focus { 46 } else if self.bookmarks { 82 } else { 54 }, 6),
+     }
+ };
+ let sidebar_w = (sb_px * dpi + 48) / 96;
+ let top = rect.top + (top_px * dpi + 48) / 96;
+ let gap = (gap_px * dpi + 48) / 96;
+ if let Some(c) = &self.shell {
+     let mut chrome = rect;
+     if !self.full && !self.editor {
+         self.send_shell_to_bottom();
+         if sidebar_w == 0 && gap == 0 {
+             chrome.bottom = top;
+         }
+     }
+     let _ = c.SetBounds(chrome);
+ }
+ rect.top = top;
+ rect.left = (rect.left + sidebar_w + gap).min(rect.right.saturating_sub(1));
+ rect.right = (rect.right - gap).max(rect.left + 1);
+ rect.bottom = (rect.bottom - gap).max(rect.top + 1);
  if self.editor && !self.chromeless {
      self.send_shell_to_bottom();
      let left_w=(240*dpi+48)/96;

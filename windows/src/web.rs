@@ -42,8 +42,10 @@ impl Drop for Popup {
     }
 }
 
-pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
+pub fn start_environment(hwnd: HWND, profile: &Path, standalone_runtime: Option<&Path>) -> Result<()> {
     let directory: Vec<_> = profile.as_os_str().encode_wide().chain(Some(0)).collect();
+    let runtime_dir: Option<Vec<u16>> = crate::rust_engine::resolve_standalone_runtime(standalone_runtime)
+        .map(|p| p.as_os_str().encode_wide().chain(Some(0)).collect());
     let ready = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |result, env| {
         post(hwnd, Event::Environment(result.and_then(|()| env.ok_or(Error::from(E_POINTER)))));
         Ok(())
@@ -51,13 +53,14 @@ pub fn start_environment(hwnd: HWND, profile: &Path) -> Result<()> {
     let opts=CoreWebView2EnvironmentOptions::default();
     unsafe{
         opts.set_additional_browser_arguments(
-            "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,SkiaGraphite,V8VmFuture,UseChromeOSDirectVideoDecoder --disable-features=CalculateNativeWinOcclusion,Translate,OptimizationHints,MediaRouter --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-ipc-flooding-protection --disable-background-networking --disable-component-update --disable-domain-reliability --metrics-recording-only --no-first-run".into()
+            "--enable-gpu-rasterization --enable-gpu-compositing --enable-accelerated-2d-canvas --enable-oop-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-features=ParallelDownloading,BackForwardCache,CanvasOopRasterization,WebAssemblyTiering --disable-features=CalculateNativeWinOcclusion,Translate,OptimizationHints,MediaRouter --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-extensions-http-throttling --disable-renderer-priority-management --disable-background-media-suspend --disable-hang-monitor --disable-client-side-phishing-detection --no-first-run".into()
         );
         opts.set_are_browser_extensions_enabled(true);
     }
     let opts:ICoreWebView2EnvironmentOptions=opts.into();
+    let browser_folder = runtime_dir.as_ref().map_or(PCWSTR::null(), |v| PCWSTR(v.as_ptr()));
     unsafe { CreateCoreWebView2EnvironmentWithOptions(
-        PCWSTR::null(), PCWSTR(directory.as_ptr()), &opts, &ready,
+        browser_folder, PCWSTR(directory.as_ptr()), &opts, &ready,
     ) }
 }
 
@@ -241,6 +244,12 @@ impl Page {
                         if content_options.lazy_images.get() {
                             execute(&sender, crate::ui_assets::LAZY_IMAGES_JS);
                         }
+                        if content_options.turbo_hover.get() {
+                            execute(&sender, crate::page_speed::TURBO_HOVER_PREFETCH_JS);
+                        }
+                        if content_options.turbo_no_anim.get() {
+                            execute(&sender, crate::page_speed::TURBO_NO_ANIM_JS);
+                        }
                     }
                     let script = if source.starts_with("https://chromewebstore.google.com/") {
                         Some(crate::ui_assets::STORE_PAGE_JS.replace("__BROWSER_NAME__", crate::BRAND))
@@ -400,6 +409,33 @@ impl Page {
     pub fn set_speed_options(&self, blocking: u8, lazy_images: bool) {
         self.options.blocking.set(blocking);
         self.options.lazy_images.set(lazy_images);
+    }
+
+    pub fn set_turbo_options(&self, hover: bool, no_anim: bool, block_fonts: bool) {
+        self.options.turbo_hover.set(hover);
+        self.options.turbo_no_anim.set(no_anim);
+        self.options.turbo_block_fonts.set(block_fonts);
+    }
+
+    pub unsafe fn render_html(&self, html: &str) -> Result<()> {
+        let wide: Vec<u16> = html.encode_utf16().chain(Some(0)).collect();
+        self.core.NavigateToString(PCWSTR(wide.as_ptr()))
+    }
+
+    pub unsafe fn set_engine_identity(&self, kind: crate::rust_engine::EngineKind) {
+        if let Ok(settings) = self.core.Settings() {
+            if let Ok(s2) = settings.cast::<ICoreWebView2Settings2>() {
+                let ua = match kind {
+                    crate::rust_engine::EngineKind::FirefoxCompat => {
+                        windows::core::w!("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:136.0) Gecko/20100101 Firefox/136.0")
+                    }
+                    _ => {
+                        windows::core::w!("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36")
+                    }
+                };
+                let _ = s2.SetUserAgent(ua);
+            }
+        }
     }
 
     pub fn set_fingerprint_shield(&self, enabled: bool) {

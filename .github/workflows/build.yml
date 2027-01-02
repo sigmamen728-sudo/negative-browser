@@ -1,4 +1,4 @@
-name: Build & Verify NEGATIVE
+name: Build & Verify NEGATIVE (Windows)
 
 on:
   push:
@@ -13,211 +13,34 @@ concurrency:
 
 jobs:
   windows-x64:
-    name: Windows x64 (64-bit)
+    name: Windows x64 (Browser + Rust Glass Installer)
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: windows
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
-      - name: Run unit tests
-        run: cargo test --target x86_64-pc-windows-msvc
-      - name: Build release binary
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --target x86_64-pc-windows-msvc --features clean-release
-      - name: Stage portable & print SHA-256
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target\x86_64-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-x64-portable.exe -Force
-          Get-FileHash dist\NEGATIVE-v1.4.0-windows-x64-portable.exe -Algorithm SHA256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-windows-x64-portable
-          path: windows/dist/NEGATIVE-v1.4.0-windows-x64-portable.exe
-
-  windows-x86:
-    name: Windows x86 (32-bit / Win7 Beta)
-    runs-on: windows-latest
-    continue-on-error: true
-    defaults:
-      run:
+      - name: Run all unit tests
         working-directory: windows
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: i686-pc-windows-msvc
-      - name: Build 32-bit release binary
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --target i686-pc-windows-msvc --features clean-release
-      - name: Stage portable & print SHA-256
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target\i686-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe -Force
-          Get-FileHash dist\NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe -Algorithm SHA256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-windows-x86-32bit-beta
-          path: windows/dist/NEGATIVE-v1.4.0-windows-x86-32bit-beta.exe
-
-  windows-arm64:
-    name: Windows ARM64 (64-bit)
-    runs-on: windows-11-arm
-    continue-on-error: true
-    timeout-minutes: 25
-    defaults:
-      run:
+        run: cargo test --target x86_64-pc-windows-msvc -- --test-threads=1
+      - name: Build clean release browser binary
         working-directory: windows
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-pc-windows-msvc
-      - name: Build ARM64 release binary
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --release --target aarch64-pc-windows-msvc --features clean-release
-      - name: Stage portable & print SHA-256
+        run: cargo build --release --target x86_64-pc-windows-msvc --features fresh-profile
+      - name: Build 100% Pure-Rust Glass Installer
+        working-directory: windows/installer
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --target x86_64-pc-windows-msvc
+      - name: Stage deliverables & print SHA-256
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target\aarch64-pc-windows-msvc\release\negative.exe dist\NEGATIVE-v1.4.0-windows-arm64.exe -Force
-          Get-FileHash dist\NEGATIVE-v1.4.0-windows-arm64.exe -Algorithm SHA256
+          New-Item -ItemType Directory -Force -Path windows/dist | Out-Null
+          Copy-Item windows/target/x86_64-pc-windows-msvc/release/negative.exe windows/dist/NEGATIVE-v1.5.0-Windows-Clean.exe -Force
+          Copy-Item windows/installer/target/x86_64-pc-windows-msvc/release/negative-setup.exe windows/dist/NEGATIVE-v1.5.0-Setup.exe -Force
+          Get-FileHash windows/dist/NEGATIVE-v1.5.0-*.exe -Algorithm SHA256
       - uses: actions/upload-artifact@v4
         with:
-          name: NEGATIVE-windows-arm64
-          path: windows/dist/NEGATIVE-v1.4.0-windows-arm64.exe
-
-  macos:
-    name: macOS (Apple Silicon + Intel + Universal)
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: macos
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - name: Build Apple Silicon, Intel & Universal DMGs
-        env:
-          MACOSX_DEPLOYMENT_TARGET: "11.0"
-        run: |
-          chmod +x build-dmg.sh
-          ./build-dmg.sh aarch64-apple-darwin
-          ./build-dmg.sh x86_64-apple-darwin
-          ./build-dmg.sh universal
-      - name: Print SHA-256
-        run: shasum -a 256 dist/NEGATIVE-v1.4.0-macOS-*.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-macos-dmgs
-          path: macos/dist/NEGATIVE-v1.4.0-macOS-*.dmg
-
-  linux-x64:
-    name: Linux x86_64 (64-bit Beta)
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install GTK3, WebKitGTK & musl deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential musl-tools
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-musl
-      - name: Test & build static pure-Rust auto-installer launcher
-        working-directory: linux-launcher
-        run: |
-          cargo test
-          cargo build --release --target x86_64-unknown-linux-musl
-      - name: Build Linux x86_64 browser binary
-        working-directory: macos
-        run: cargo build --release
-      - name: Package tar.gz with static launcher & verify
-        run: |
-          mkdir -p macos/dist/pkg
-          cp linux-launcher/target/x86_64-unknown-linux-musl/release/negative-linux-launcher macos/dist/pkg/negative
-          cp macos/target/release/negative-macos macos/dist/pkg/negative-bin
-          chmod +x macos/dist/pkg/negative macos/dist/pkg/negative-bin
-          ldd macos/dist/pkg/negative || true
-          macos/dist/pkg/negative --check-deps
-          tar -czf macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz -C macos/dist/pkg negative negative-bin
-          sha256sum macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-linux-x86_64-beta
-          path: macos/dist/NEGATIVE-v1.4.0-linux-x86_64-beta.tar.gz
-
-  linux-arm64:
-    name: Linux ARM64 (64-bit Beta)
-    runs-on: ubuntu-24.04-arm
-    continue-on-error: true
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install GTK3, WebKitGTK & musl deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev pkg-config build-essential musl-tools
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-unknown-linux-musl
-      - name: Test & build static pure-Rust auto-installer launcher
-        working-directory: linux-launcher
-        run: |
-          cargo test
-          cargo build --release --target aarch64-unknown-linux-musl
-      - name: Build Linux ARM64 browser binary
-        working-directory: macos
-        run: cargo build --release
-      - name: Package tar.gz with static launcher & verify
-        run: |
-          mkdir -p macos/dist/pkg
-          cp linux-launcher/target/aarch64-unknown-linux-musl/release/negative-linux-launcher macos/dist/pkg/negative
-          cp macos/target/release/negative-macos macos/dist/pkg/negative-bin
-          chmod +x macos/dist/pkg/negative macos/dist/pkg/negative-bin
-          ldd macos/dist/pkg/negative || true
-          macos/dist/pkg/negative --check-deps
-          tar -czf macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz -C macos/dist/pkg negative negative-bin
-          sha256sum macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-linux-aarch64-beta
-          path: macos/dist/NEGATIVE-v1.4.0-linux-aarch64-beta.tar.gz
-
-  linux-x86:
-    name: Linux x86 (32-bit Beta)
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build Linux i686 binary in 32-bit Debian container
-        run: |
-          docker run --rm --network=host --platform linux/386 -v "$PWD:/work" -w /work/macos i386/debian:bookworm bash -lc '
-            set -euo pipefail
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update
-            apt-get install -y curl ca-certificates build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
-            curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-            export PATH="$HOME/.cargo/bin:$PATH"
-            cargo build --release --target i686-unknown-linux-gnu
-            mkdir -p dist/pkg
-            cp target/i686-unknown-linux-gnu/release/negative-macos dist/pkg/negative
-            chmod +x dist/pkg/negative
-            tar -czf dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz -C dist/pkg negative
-            sha256sum dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz
-          '
-      - uses: actions/upload-artifact@v4
-        with:
-          name: NEGATIVE-linux-i686-32bit-beta
-          path: macos/dist/NEGATIVE-v1.4.0-linux-i686-32bit-beta.tar.gz
+          name: NEGATIVE-v1.5.0-Windows
+          path: windows/dist/NEGATIVE-v1.5.0-*.exe

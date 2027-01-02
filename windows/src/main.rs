@@ -18,6 +18,7 @@ mod crab_intro;
 mod updater;
 mod downloads_ui;
 mod store_fetch;
+mod rust_engine;
 mod ui_assets;
 const BRAND: &str = "NEGATIVE";
 const WINDOW_TITLE: windows::core::PCWSTR = w!("NEGATIVE");
@@ -94,6 +95,7 @@ enum Event {
     WpPluginInstalled(String, String, String),
     UpdateAvailable(String),
     UpdateCheckStatus(String),
+    RustPageReady(u32, String, String, String),
     MediaChecked(u32,bool),
     Environment(Result<ICoreWebView2Environment>),
     Page(u32, Result<Page>),
@@ -170,7 +172,7 @@ fn shortcut(key: u32) -> Option<Action> {
     }
 }
 
-enum Target { Url(Url), LocalFile(Url), Extension(Url), Popup(Popup) }
+enum Target { Url(Url), LocalFile(Url), Extension(Url), Popup(Popup), RustHtml(String) }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Sleep { Awake, Pending, Asleep }
@@ -269,12 +271,18 @@ struct Browser {
     row_buffer: String,
     saver: Saver,
     search_engine: SearchEngine,
+    engine_home: bool,
+    engine_kind: rust_engine::EngineKind,
+    standalone_runtime: Option<PathBuf>,
     delay:u64, overlay:bool, closed:Vec<String>, excluded:std::collections::HashSet<String>,
     limit: usize,
     tab_limit: usize,
     blocking: u8,
     lazy_images: bool,
     preconnect: bool,
+    turbo_hover: bool,
+    turbo_no_anim: bool,
+    turbo_block_fonts: bool,
     password_autosave: bool,
     fingerprint_shield: bool,
 }
@@ -287,12 +295,14 @@ impl Browser {
             active: 0, next_id: 0, bounds, sampler: None, sample: None,
             tools:Default::default(), background:None, background_enabled:false,
             recent_loads:std::collections::VecDeque::with_capacity(12),load_failures:0,row_buffer:String::new(),
-            tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, password_autosave:!private_session(),
+            tab_limit: 20, blocking: 3, lazy_images: false, preconnect: false, turbo_hover: false, turbo_no_anim: false, turbo_block_fonts: false, password_autosave:!private_session(),
             fingerprint_shield: true,
-            saver: Saver::Balanced, search_engine: SearchEngine::Google, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
+            saver: Saver::Balanced, search_engine: SearchEngine::Google, engine_home: false, engine_kind: rust_engine::EngineKind::Chromium, standalone_runtime: None, delay:60, overlay:false, closed:Vec::new(),excluded:Default::default(), limit: 2, busy_samples: 0, sample_seconds: 10, last_sample: Instant::now(), fullscreen: None, page_fullscreen: false, https_only: false, safe_browsing: true, permission_prompt: None, pending_downloads: Vec::new(), next_dl_seq: 0,
         };
         if cfg!(feature="clean-release") {
-            browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile).is_ok();
+            let saved_rt = std::fs::read_to_string(browser.profile.join("engine.runtime")).ok().map(|s| PathBuf::from(s.trim())).filter(|p| rust_engine::is_valid_chromium_dir(p));
+            browser.standalone_runtime = saved_rt.or_else(|| rust_engine::resolve_standalone_runtime(None));
+            browser.env_pending=web::start_environment(browser.ui.hwnd,&browser.profile,browser.standalone_runtime.as_deref()).is_ok();
         }
         if !browser.env_pending {
             let _=ui::environment(browser.ui.hwnd,&browser.profile.join("Interface"));
@@ -315,6 +325,15 @@ impl Browser {
         self.tabs.push(Tab::new(self.next_id, target));
         self.select(self.tabs.len() - 1, true);
         self.start_pending();
+    }
+
+    unsafe fn new_user_tab(&mut self) {
+        let target = if self.engine_home {
+            Url::parse(self.search_engine.home_url()).ok().map(Target::Url)
+        } else {
+            None
+        };
+        self.new_tab(target);
     }
 
     unsafe fn select(&mut self, index: usize, focus: bool) {
@@ -431,6 +450,12 @@ impl Browser {
             tab.failed = false;
             tab.downloads.clear();
         }
+        if self.engine_kind == rust_engine::EngineKind::PureRust && policy::web_url(&url) {
+            tab.title = url.host_str().unwrap_or("Yükleniyor").to_owned();
+            rust_engine::spawn_fetch(self.ui.hwnd, tab.id, url);
+            self.refresh();
+            return;
+        }
         if let Some(page) = &tab.page {
             match page.navigate(&url) {
                 Ok(()) => { let _ = page.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
@@ -462,7 +487,7 @@ impl Browser {
                     Err(error) => self.fail_start(index, error),
                 }
             } else {
-                match web::start_environment(self.ui.hwnd, &self.profile) {
+                match web::start_environment(self.ui.hwnd, &self.profile, self.standalone_runtime.as_deref()) {
                     Ok(()) => self.env_pending = true,
                     Err(error) => self.environment_failed(error),
                 }
@@ -711,7 +736,7 @@ impl Browser {
             Action::Go => (),
             Action::OpenFile => self.open_local_file(),
             Action::TabSearch => self.ui.send("tab-search"),
-            Action::New => self.new_tab(None),
+            Action::New => self.new_user_tab(),
             Action::Close => self.close(self.active),
             Action::Focus => self.ui.focus_address(),
             Action::Next => self.select((self.active + 1) % self.tabs.len(), true),
@@ -815,6 +840,21 @@ impl Browser {
             Event::WpSearchResult(raw)=>self.ui.send(&format!("wp-search-res:{raw}")),
             Event::UpdateAvailable(raw)=>self.ui.send(&format!("update-available:{raw}")),
             Event::UpdateCheckStatus(st)=>self.ui.send(&format!("update-status:{st}")),
+            Event::RustPageReady(id, url, title, html)=>{
+                if let Some(index)=self.tabs.iter().position(|t|t.id==id){
+                    let tab=&mut self.tabs[index];
+                    tab.url=url;
+                    tab.title=title;
+                    if let Some(page)=&tab.page{
+                        let _=page.render_html(&html);
+                        if index==self.active{page.show(self.bounds);}
+                    }else{
+                        tab.target=Some(Target::RustHtml(html));
+                        self.start_pending();
+                    }
+                    self.refresh();
+                }
+            },
             Event::WpPluginInstalled(name,css,js)=>{
                 if let Some(p)=&self.tabs[self.active].page{
                     let payload=visual_editor::build_inject_payload(&css,&js);
@@ -830,6 +870,28 @@ impl Browser {
             match op{
             "ready"=>{self.ui.last.clear();self.publish_memory();updater::spawn_check(self.ui.hwnd,false);},"go"=>if let Ok(url)=destination_with_engine(arg,self.search_engine){self.go(url)},
             "searchengine"=>{self.search_engine=SearchEngine::from_str(arg);},
+            "enginehome"=>{self.engine_home=arg=="1";},
+            "engine"=>{
+                let kind=rust_engine::EngineKind::from_str(arg);
+                self.engine_kind=kind;
+                for page in self.tabs.iter().filter_map(|t|t.page.as_ref()) {
+                    page.set_engine_identity(kind);
+                }
+                let rt_info=self.standalone_runtime.as_ref().map(|p|p.to_string_lossy().into_owned()).unwrap_or_default();
+                self.ui.send(&format!("engine-status:{}\t{}",kind.as_str(),rt_info));
+            },
+            "engine-set-dir"=>{
+                let p=PathBuf::from(arg.trim().trim_matches('"'));
+                if rust_engine::is_valid_chromium_dir(&p){
+                    let _=std::fs::create_dir_all(&self.profile);
+                    let _=std::fs::write(self.profile.join("engine.runtime"),p.to_string_lossy().as_bytes());
+                    self.standalone_runtime=Some(p.clone());
+                    self.ui.send(&format!("engine-status:{}\t{}",self.engine_kind.as_str(),p.to_string_lossy()));
+                    self.ui.send("notice:Bağımsız Chromium motor klasörü kaydedildi. Yeniden başlatınca aktif olur.");
+                }else{
+                    self.ui.send("notice:Geçerli Chromium çalışma klasörü bulunamadı (msedgewebview2.exe / chrome.exe gerekli).");
+                }
+            },
             "dl-confirm"=>{
                 if let Some((seq_s, path)) = arg.split_once(' ') {
                     if let Ok(seq) = seq_s.parse::<u64>() {
@@ -849,7 +911,7 @@ impl Browser {
             },
             "update-check"=>updater::spawn_check(self.ui.hwnd,arg.trim()=="manual"),
             "update-install"=>updater::spawn_download_and_install(self.ui.hwnd,arg.trim().to_owned()),
-            "new"=>self.new_tab(None),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
+            "new"=>self.new_user_tab(),"back"=>self.action(Action::Back),"forward"=>self.action(Action::Forward),"reload"=>self.action(Action::Reload),
             "settings-tab"=>{
                 if self.ui.editor {
                     self.ui.editor=false;
@@ -874,6 +936,8 @@ impl Browser {
             "fullscreen"=>self.fullscreen(),
             "sleepnow"=>self.sleep_background(std::time::Duration::ZERO, true),
             "bookmarks"=>{self.ui.bookmarks=arg=="1";self.resize();},
+            "sidebar"=>{self.ui.sidebar=arg=="1";self.resize();},
+            "layout"=>{let m=ui::UiLayout::from_str(arg);self.ui.layout_mode=m;self.ui.extension_popup.top_offset=m.popup_top();self.resize();},
             "ramlimit"=>if let Ok(value)=arg.parse::<usize>(){if value<RAM_LIMITS.len(){self.limit=value;}},
             "powermode"=>{
                 let next=match arg{"memory"=>Saver::Aggressive,"speed"=>Saver::Off,"capacity"=>Saver::Capacity,_=>Saver::Balanced};
@@ -900,6 +964,25 @@ impl Browser {
                 self.blocking=blocking;
                 self.lazy_images=lazy;
                 self.preconnect=preconnect;
+            },
+            "turbo"=>{
+                let mut f=arg.split_whitespace();
+                let on=f.next()==Some("1");
+                let high_cpu=f.next()==Some("1");
+                let hover=on && f.next()==Some("1");
+                let no_anim=on && f.next()==Some("1");
+                let block_fonts=on && f.next()==Some("1");
+                self.turbo_hover=hover;
+                self.turbo_no_anim=no_anim;
+                self.turbo_block_fonts=block_fonts;
+                {
+                    use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS};
+                    let prio = if on && high_cpu { HIGH_PRIORITY_CLASS } else { ABOVE_NORMAL_PRIORITY_CLASS };
+                    let _ = SetPriorityClass(GetCurrentProcess(), prio);
+                }
+                for page in self.tabs.iter().filter_map(|tab| tab.page.as_ref()) {
+                    page.set_turbo_options(hover, no_anim, block_fonts);
+                }
             },
             "preconnect"=>{
                 let tab=&self.tabs[self.active];
@@ -1006,6 +1089,8 @@ impl Browser {
                     match result {
                         Ok(page) => {
                             page.set_speed_options(self.blocking, self.lazy_images);
+                page.set_turbo_options(self.turbo_hover, self.turbo_no_anim, self.turbo_block_fonts);
+                page.set_engine_identity(self.engine_kind);
                             page.set_fingerprint_shield(self.fingerprint_shield);
                             page.set_password_autosave(self.password_autosave);
                             page.set_safe_browsing(self.safe_browsing);
@@ -1023,6 +1108,9 @@ impl Browser {
                                     if let Err(error) = page.navigate(&url) {
                                         tab.notice = format!("Navigation failed ({:#x})", error.code().0);
                                     }
+                                }
+                                Some(Target::RustHtml(html)) => {
+                                    let _ = page.render_html(&html);
                                 }
                                 Some(Target::Popup(popup)) => {
                                     tab.popup = true;
@@ -1562,10 +1650,26 @@ pub(crate) unsafe fn apply_window_backdrop(hwnd: HWND, mode: u8, dark: bool) {
     let backdrop = match mode { 3 => 4i32, 2 => 3i32, 1 => 2i32, _ => 1i32 };
     let _ = DwmSetWindowAttribute(hwnd, 38, &backdrop, 4);
 }
+#[link(name="winmm")]
+extern "system" {
+    fn timeBeginPeriod(period: u32) -> u32;
+    fn timeEndPeriod(period: u32) -> u32;
+}
+#[repr(C)]
+struct ProcessPowerThrottlingState { version: u32, control_mask: u32, state_mask: u32 }
+#[link(name="kernel32")]
+extern "system" {
+    fn SetProcessInformation(process: windows::Win32::Foundation::HANDLE, class: u32, info: *const std::ffi::c_void, len: u32) -> i32;
+}
 unsafe fn run() -> Result<()> {
+    let _ = timeBeginPeriod(1);
     {
         use windows::Win32::System::Threading::{GetCurrentProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS};
-        let _ = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+        let proc_h = GetCurrentProcess();
+        let _ = SetPriorityClass(proc_h, ABOVE_NORMAL_PRIORITY_CLASS);
+        // Disable Windows 11 EcoQoS Power Throttling so P-cores stay responsive during browsing & benchmarks
+        let throttle = ProcessPowerThrottlingState { version: 1, control_mask: 1, state_mask: 0 };
+        let _ = SetProcessInformation(proc_h, 4, &throttle as *const _ as *const std::ffi::c_void, std::mem::size_of::<ProcessPowerThrottlingState>() as u32);
     }
     compat::enable_dpi_awareness();
     let default_profile=default_profile();
@@ -1619,6 +1723,7 @@ unsafe fn run() -> Result<()> {
             std::thread::sleep(std::time::Duration::from_millis(120));
         }
     }
+    let _ = timeEndPeriod(1);
     Ok(())
 }
 

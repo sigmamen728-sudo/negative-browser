@@ -86,6 +86,18 @@ impl SearchEngine {
             Self::Yahoo => ("https://search.yahoo.com/search", "p"),
         }
     }
+
+    pub fn home_url(self) -> &'static str {
+        match self {
+            Self::Google => "https://www.google.com/",
+            Self::Bing => "https://www.bing.com/",
+            Self::DuckDuckGo => "https://duckduckgo.com/",
+            Self::Brave => "https://search.brave.com/",
+            Self::Yandex => "https://yandex.com/",
+            Self::Startpage => "https://www.startpage.com/",
+            Self::Yahoo => "https://search.yahoo.com/",
+        }
+    }
 }
 
 pub fn destination(input: &str) -> Result<Url, &'static str> {

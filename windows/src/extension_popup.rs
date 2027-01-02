@@ -29,6 +29,7 @@ pub struct ExtensionPopup {
     controller: Option<ICoreWebView2Controller>,
     ready: bool,
     wanted: bool,
+    pub top_offset: i32,
     backdrop_mode: u8,
     backdrop_dark: bool,
 }
@@ -136,10 +137,11 @@ impl ExtensionPopup {
             Kind::TabMenu { .. }=>(250,232),
         };
         let tab_menu=matches!(self.kind,Kind::TabMenu { .. });
+        let base_top = if self.top_offset > 0 { self.top_offset } else { 88 };
         let top = match self.kind {
-            Kind::TabMenu { .. } => 40,
-            Kind::BookmarksOverflow => 120,
-            _ => 88,
+            Kind::TabMenu { .. } => 44,
+            Kind::BookmarksOverflow => base_top + 32,
+            _ => base_top,
         } * scale / 96;
         let right = match self.kind {
             Kind::Statistics => 47 * scale / 96,
