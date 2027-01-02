@@ -82,7 +82,8 @@ Only clean, zero-data **Windows (x64)** builds are published for v1.5.0:
 
 | Edition | Recommended For | Size | Download | SHA-256 |
 | --- | --- | --- | --- | --- |
-| **Smart Online Setup** | Most Windows 10/11 users (auto-installs WebView2 if missing) | **2.47 MB** | [NEGATIVE-v1.5.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.5.0/NEGATIVE-v1.5.0-Setup.exe) | `bd4e036b98dd31c44ef059cd9725eba71497d175fbd6b29b17761305fa43d5a4` |
+| **Auto Runtime Setup (Not Tested)** | Uses system WebView2 if present, automatically downloads & installs runtime if missing *(Not Tested on WebView2-less PCs)* | **2.47 MB** | [NEGATIVE-v1.5.0-Auto-Setup-Not-Tested.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.5.0/NEGATIVE-v1.5.0-Auto-Setup-Not-Tested.exe) | `bd4e036b98dd31c44ef059cd9725eba71497d175fbd6b29b17761305fa43d5a4` |
+| **Smart Online Setup** | Most Windows 10/11 users | **2.47 MB** | [NEGATIVE-v1.5.0-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.5.0/NEGATIVE-v1.5.0-Setup.exe) | `bd4e036b98dd31c44ef059cd9725eba71497d175fbd6b29b17761305fa43d5a4` |
 | **Portable Zero-Data Binary** | Instant run without installation | **1.91 MB** | [NEGATIVE-v1.5.0-Windows-Clean.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.5.0/NEGATIVE-v1.5.0-Windows-Clean.exe) | `1eb19a346c0ec2ee78320366faceb099b538285a47de72a65c6b6e7293722efc` |
 | **Full Offline Standalone Setup** | Offline PCs or systems without WebView2 (bundles full Chromium engine) | **417.86 MB** | [NEGATIVE-v1.5.0-Full-Offline-Setup.exe](https://github.com/sigmamen728-sudo/negative-browser/releases/download/v1.5.0/NEGATIVE-v1.5.0-Full-Offline-Setup.exe) | `790c5f27557ba2c2866ab7986fdd700c21383f2322e36d48f06acbf29c6895e5` |
 
